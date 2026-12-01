@@ -1,0 +1,282 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { apiClient, isLiveDemoMode } from './api/client';
+import { CommunityView } from './components/CommunityView';
+import { Header } from './components/Header';
+import { LogbookView } from './components/LogbookView';
+import { RouteDetailView } from './components/RouteDetailView';
+import { RouteExplorerView } from './components/RouteExplorerView';
+import type {
+  AppView,
+  Ascent,
+  BetaGuide,
+  Comment,
+  Crag,
+  CreateAscentInput,
+  CreateBetaInput,
+  CreateRouteInput,
+  RegisterUserInput,
+  Route,
+  User,
+  UserStats,
+} from './types';
+
+function parseHashRoute(): { view: AppView; routeId: string | null } {
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  if (raw.startsWith('route/')) {
+    const id = decodeURIComponent(raw.slice('route/'.length));
+    if (id) return { view: 'route', routeId: id };
+  }
+  if (raw === 'logbook') return { view: 'logbook', routeId: null };
+  if (raw === 'community') return { view: 'community', routeId: null };
+  return { view: 'explore', routeId: null };
+}
+
+export const App: React.FC = () => {
+  const demoMode = isLiveDemoMode();
+  const initialHash = parseHashRoute();
+
+  const [activeView, setActiveView] = useState<AppView>(initialHash.view);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(initialHash.routeId);
+
+  const [crags, setCrags] = useState<Crag[]>([]);
+  const [routes, setRoutes] = useState<Route[]>([]);
+  const [ascents, setAscents] = useState<Ascent[]>([]);
+  const [allBetas, setAllBetas] = useState<BetaGuide[]>([]);
+  const [routeBetas, setRouteBetas] = useState<BetaGuide[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [userStats, setUserStats] = useState<UserStats | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const loadWorkspaceData = useCallback(async (focusRouteId?: string | null) => {
+    const [cragList, routeList, ascentList, demoUsers, activeUser] = await Promise.all([
+      apiClient.getCrags(),
+      apiClient.getRoutes(),
+      apiClient.getAscents(),
+      apiClient.getDemoUsers(),
+      apiClient.getCurrentUser(),
+    ]);
+    const [stats, recentBetas] = await Promise.all([
+      apiClient.getUserStats(activeUser.id),
+      apiClient.getAllRecentBetas(routeList),
+    ]);
+
+    setCrags(cragList);
+    setRoutes(routeList);
+    setAscents(ascentList);
+    setUsers(demoUsers);
+    setCurrentUser(activeUser);
+    setUserStats(stats);
+    setAllBetas(recentBetas);
+
+    const targetRouteId = focusRouteId ?? null;
+    if (targetRouteId) {
+      const betasForSelected = await apiClient.getBetasForRoute(targetRouteId);
+      setRouteBetas(betasForSelected);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        await loadWorkspaceData(initialHash.routeId);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadWorkspaceData, initialHash.routeId]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = parseHashRoute();
+      setActiveView(next.view);
+      setSelectedRouteId(next.routeId);
+      if (next.routeId) {
+        void apiClient.getBetasForRoute(next.routeId).then(setRouteBetas);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigateTo = useCallback((view: AppView, routeId?: string) => {
+    if (view === 'route' && routeId) {
+      window.location.hash = `#route/${encodeURIComponent(routeId)}`;
+      setSelectedRouteId(routeId);
+      setActiveView('route');
+      void apiClient.getBetasForRoute(routeId).then(setRouteBetas);
+      return;
+    }
+    window.location.hash = `#${view}`;
+    setSelectedRouteId(null);
+    setActiveView(view);
+  }, []);
+
+  const handleCreateRoute = async (input: CreateRouteInput): Promise<Route> => {
+    const created = await apiClient.createRoute(input);
+    await loadWorkspaceData(created.id);
+    notify(`Dodano drogę „${created.name}” (${created.gradePl}).`);
+    return created;
+  };
+
+  const handleCreateAscent = async (input: CreateAscentInput): Promise<void> => {
+    const created = await apiClient.createAscent(input);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Zalogowano przejście: ${created.routeName} (${created.style}).`);
+  };
+
+  const handleDeleteAscent = async (ascentId: string): Promise<void> => {
+    await apiClient.deleteAscent(ascentId);
+    await loadWorkspaceData(selectedRouteId);
+    notify('Usunięto wpis z dziennika przejść.');
+  };
+
+  const handleCreateBeta = async (
+    routeId: string,
+    input: CreateBetaInput,
+  ): Promise<BetaGuide> => {
+    const created = await apiClient.createBeta(routeId, input);
+    await loadWorkspaceData(routeId);
+    notify(`Opublikowano betę „${created.title}”.`);
+    return created;
+  };
+
+  const handleToggleVote = async (betaId: string): Promise<BetaGuide> => {
+    const updated = await apiClient.toggleBetaVote(betaId);
+    if (selectedRouteId) {
+      const refreshed = await apiClient.getBetasForRoute(selectedRouteId);
+      setRouteBetas(refreshed);
+    }
+    return updated;
+  };
+
+  const handleLoadComments = async (betaId: string): Promise<Comment[]> => {
+    return apiClient.getComments(betaId);
+  };
+
+  const handleAddComment = async (betaId: string, body: string): Promise<Comment> => {
+    const added = await apiClient.createComment(betaId, body);
+    if (selectedRouteId) {
+      const refreshed = await apiClient.getBetasForRoute(selectedRouteId);
+      setRouteBetas(refreshed);
+    }
+    notify('Dodano komentarz do bety.');
+    return added;
+  };
+
+  const handleSwitchUser = async (userId: string): Promise<void> => {
+    const nextUser = await apiClient.switchDemoUser(userId);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Aktywny profil: ${nextUser.displayName}.`);
+  };
+
+  const handleRegisterUser = async (input: RegisterUserInput): Promise<void> => {
+    const nextUser = await apiClient.registerUser(input);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Utworzono i aktywowano profil ${nextUser.displayName}.`);
+  };
+
+  const handleResetDemo = async (): Promise<void> => {
+    apiClient.resetDemoData();
+    await loadWorkspaceData(selectedRouteId);
+    notify('Przywrócono domyślne dane startowe CragBeta.');
+  };
+
+  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? null;
+  const userAscents = currentUser
+    ? ascents.filter((a) => a.userId === currentUser.id)
+    : [];
+
+  return (
+    <div className="app-shell">
+      <Header
+        activeView={activeView}
+        onNavigate={(view) => navigateTo(view)}
+        currentUser={currentUser}
+        isDemoMode={demoMode}
+      />
+
+      <main className="main-container">
+        {loading ? (
+          <div className="empty-state">Ładowanie przewodnika wspinaczkowego CragBeta...</div>
+        ) : activeView === 'route' && selectedRoute ? (
+          <RouteDetailView
+            route={selectedRoute}
+            betas={routeBetas}
+            onBack={() => navigateTo('explore')}
+            onCreateBeta={handleCreateBeta}
+            onToggleVote={handleToggleVote}
+            onLoadComments={handleLoadComments}
+            onAddComment={handleAddComment}
+            onLogAscent={handleCreateAscent}
+          />
+        ) : activeView === 'logbook' && currentUser && userStats ? (
+          <LogbookView
+            currentUser={currentUser}
+            routes={routes}
+            ascents={userAscents}
+            stats={userStats}
+            onCreateAscent={handleCreateAscent}
+            onDeleteAscent={handleDeleteAscent}
+            onOpenRoute={(id) => navigateTo('route', id)}
+          />
+        ) : activeView === 'community' && currentUser ? (
+          <CommunityView
+            users={users}
+            currentUser={currentUser}
+            routes={routes}
+            ascents={ascents}
+            betas={allBetas}
+            isDemoMode={demoMode}
+            onSwitchUser={handleSwitchUser}
+            onRegisterUser={handleRegisterUser}
+            onResetDemo={handleResetDemo}
+            onOpenRoute={(id) => navigateTo('route', id)}
+          />
+        ) : (
+          <RouteExplorerView
+            crags={crags}
+            routes={routes}
+            onSelectRoute={(id) => navigateTo('route', id)}
+            onCreateRoute={handleCreateRoute}
+          />
+        )}
+      </main>
+
+      <footer className="app-footer">
+        <div className="app-footer-inner">
+          <span>CragBeta — społecznościowy przewodnik wspinaczkowy i dziennik przejść</span>
+          <span>
+            {demoMode
+              ? 'Tryb Live Demo zapisuje zmiany w pamięci przeglądarki (localStorage).'
+              : 'Połączono z serwerem PostgreSQL REST API.'}
+          </span>
+        </div>
+      </footer>
+
+      {toast && (
+        <div className="toast-banner" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default App;
