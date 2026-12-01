@@ -1,0 +1,201 @@
+export type RouteStyle = 'sport' | 'boulder' | 'trad';
+
+export type AscentStyle = 'OS' | 'Flash' | 'RP' | 'PP' | 'TR';
+
+export type Limb = 'LH' | 'RH' | 'LF' | 'RF' | 'BODY';
+
+export interface User {
+  id: string;
+  username: string;
+  displayName: string;
+  homeCrag: string;
+  heightCm: number;
+  apeIndexCm: number;
+  avatarColor: string;
+  bio: string;
+  createdAt: string;
+}
+
+export interface UserWithPassword extends User {
+  passwordHash: string;
+}
+
+export interface Crag {
+  id: string;
+  name: string;
+  region: string;
+  rockType: string;
+  approachMinutes: number;
+  description: string;
+}
+
+export interface Route {
+  id: string;
+  cragId: string;
+  cragName: string;
+  name: string;
+  gradePl: string;
+  gradeFr: string;
+  style: RouteStyle;
+  lengthMeters: number;
+  boltsCount: number;
+  rockType: string;
+  description: string;
+  avgRating: number;
+  ascentsCount: number;
+  betaCount: number;
+  wallPreset: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface Ascent {
+  id: string;
+  routeId: string;
+  routeName: string;
+  routeGradePl: string;
+  cragName: string;
+  userId: string;
+  userDisplayName: string;
+  style: AscentStyle;
+  attempts: number;
+  climbedAt: string;
+  perceivedGrade: string;
+  rating: number;
+  notes: string;
+  createdAt: string;
+}
+
+export interface BetaStep {
+  stepNumber: number;
+  holdX: number;
+  holdY: number;
+  limb: Limb;
+  holdType: string;
+  description: string;
+}
+
+export interface BetaGuide {
+  id: string;
+  routeId: string;
+  userId: string;
+  userDisplayName: string;
+  userHeightCm: number;
+  userApeIndexCm: number;
+  title: string;
+  summary: string;
+  keyTags: string[];
+  steps: BetaStep[];
+  votesCount: number;
+  userHasVoted: boolean;
+  commentsCount: number;
+  createdAt: string;
+}
+
+export interface Comment {
+  id: string;
+  betaId: string;
+  userId: string;
+  userDisplayName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface RouteFilters {
+  cragId?: string;
+  style?: RouteStyle;
+  search?: string;
+}
+
+export interface AscentFilters {
+  userId?: string;
+  routeId?: string;
+}
+
+export interface CreateUserInput {
+  id: string;
+  username: string;
+  passwordHash: string;
+  displayName: string;
+  homeCrag: string;
+  heightCm: number;
+  apeIndexCm: number;
+  avatarColor: string;
+  bio: string;
+}
+
+export interface CreateRouteInput {
+  id: string;
+  cragId: string;
+  name: string;
+  gradePl: string;
+  gradeFr: string;
+  style: RouteStyle;
+  lengthMeters: number;
+  boltsCount: number;
+  rockType: string;
+  description: string;
+  wallPreset: string;
+  createdBy: string;
+}
+
+export interface CreateAscentInput {
+  id: string;
+  routeId: string;
+  userId: string;
+  style: AscentStyle;
+  attempts: number;
+  climbedAt: string;
+  perceivedGrade: string;
+  rating: number;
+  notes: string;
+}
+
+export interface CreateBetaGuideInput {
+  id: string;
+  routeId: string;
+  userId: string;
+  title: string;
+  summary: string;
+  keyTags: string[];
+  steps: BetaStep[];
+}
+
+export interface CreateCommentInput {
+  id: string;
+  betaId: string;
+  userId: string;
+  body: string;
+}
+
+export interface VoteToggleResult {
+  betaId: string;
+  votesCount: number;
+  userHasVoted: boolean;
+}
+
+export interface GradePyramidRow {
+  gradePl: string;
+  rank: number;
+  count: number;
+  styles: Partial<Record<AscentStyle, number>>;
+}
+
+export interface HardestRouteSummary {
+  routeId: string;
+  routeName: string;
+  gradePl: string;
+  cragName: string;
+  style: AscentStyle;
+  climbedAt: string;
+}
+
+export interface UserStats {
+  userId: string;
+  totalAscents: number;
+  totalMeters: number;
+  uniqueRoutes: number;
+  hardestRoute: HardestRouteSummary | null;
+  styleBreakdown: Record<AscentStyle, number>;
+  pyramid: GradePyramidRow[];
+}

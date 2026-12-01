@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cragbeta-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cragbeta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cragbeta_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-cragbeta}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - cragbeta_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cragbeta} -d ${POSTGRES_DB:-cragbeta}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  cragbeta_pgdata:
