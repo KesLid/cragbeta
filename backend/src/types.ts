@@ -4,6 +4,16 @@ export type AscentStyle = 'OS' | 'Flash' | 'RP' | 'PP' | 'TR';
 
 export type Limb = 'LH' | 'RH' | 'LF' | 'RF' | 'BODY';
 
+export type ProjectStatus = 'planned' | 'working' | 'close' | 'sent';
+
+export type ProjectPriority = 1 | 2 | 3;
+
+export type RockStatus = 'dry' | 'damp' | 'wet' | 'icy';
+
+export type FrictionLevel = 'great' | 'good' | 'poor';
+
+export type CrowdLevel = 'quiet' | 'moderate' | 'busy';
+
 export interface User {
   id: string;
   username: string;
@@ -198,4 +208,75 @@ export interface UserStats {
   hardestRoute: HardestRouteSummary | null;
   styleBreakdown: Record<AscentStyle, number>;
   pyramid: GradePyramidRow[];
+}
+
+export interface UserProject {
+  id: string;
+  userId: string;
+  routeId: string;
+  routeName: string;
+  routeGradePl: string;
+  routeGradeFr: string;
+  cragId: string;
+  cragName: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  sessionsCount: number;
+  highpointNote: string;
+  targetDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CragCondition {
+  id: string;
+  cragId: string;
+  cragName: string;
+  userId: string;
+  userDisplayName: string;
+  rockStatus: RockStatus;
+  friction: FrictionLevel;
+  crowdLevel: CrowdLevel;
+  temperatureC: number;
+  notes: string;
+  reportedAt: string;
+}
+
+export interface ProjectFilters {
+  userId?: string;
+  status?: ProjectStatus;
+}
+
+export interface CreateProjectInput {
+  id: string;
+  userId: string;
+  routeId: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  sessionsCount: number;
+  highpointNote: string;
+  targetDate: string | null;
+}
+
+export interface UpdateProjectInput {
+  status?: ProjectStatus;
+  priority?: ProjectPriority;
+  sessionsCount?: number;
+  highpointNote?: string;
+  targetDate?: string | null;
+}
+
+export interface ConditionFilters {
+  cragId?: string;
+}
+
+export interface CreateConditionInput {
+  id: string;
+  cragId: string;
+  userId: string;
+  rockStatus: RockStatus;
+  friction: FrictionLevel;
+  crowdLevel: CrowdLevel;
+  temperatureC: number;
+  notes: string;
 }

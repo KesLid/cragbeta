@@ -82,4 +82,72 @@ describe('PgRepository parameterized SQL contract', () => {
     expect(clientQuery.mock.calls[clientQuery.mock.calls.length - 1][0]).toBe('COMMIT');
     expect(release).toHaveBeenCalledTimes(1);
   });
+
+  it('uses static parameterized SQL for updateProject and listConditions', async () => {
+    const queryMock = vi
+      .fn()
+      .mockResolvedValueOnce({ rowCount: 1 }) // UPDATE user_projects
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: 'project-1',
+            user_id: 'user-kasia',
+            route_id: 'route-krakowski-desant',
+            route_name: 'Krakowski Desant',
+            route_grade_pl: 'VI.4',
+            route_grade_fr: '7b+',
+            crag_id: 'crag-kobylanska',
+            crag_name: 'Dolina Kobylańska',
+            status: 'sent',
+            priority: 1,
+            sessions_count: 5,
+            highpoint_note: 'Domknięte!',
+            target_date: null,
+            created_at: new Date('2025-05-20T10:00:00Z'),
+            updated_at: new Date('2025-06-08T12:00:00Z'),
+          },
+        ],
+      }) // SELECT updated project
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: 'cond-1',
+            crag_id: 'crag-sokoliki',
+            crag_name: 'Sokoliki',
+            user_id: 'user-piotr',
+            user_display_name: 'Piotr Wiśniewski',
+            rock_status: 'dry',
+            friction: 'great',
+            crowd_level: 'quiet',
+            temperature_c: 14,
+            notes: 'Świetne tarcie',
+            reported_at: new Date('2025-06-08T09:00:00Z'),
+          },
+        ],
+      }); // SELECT crag_conditions
+
+    const fakePool = { query: queryMock } as unknown as Pool;
+    const repo = new PgRepository(fakePool);
+
+    const updated = await repo.updateProject('project-1', {
+      status: 'sent',
+      sessionsCount: 5,
+      targetDate: null,
+    });
+
+    expect(updated?.status).toBe('sent');
+    expect(updated?.targetDate).toBeNull();
+    const [updateSql, updateParams] = queryMock.mock.calls[0];
+    expect(updateSql).toContain('$1');
+    expect(updateSql).toContain('$6::boolean');
+    expect(updateSql).toContain('$7::date');
+    expect(updateParams).toEqual(['project-1', 'sent', null, 5, null, true, null]);
+
+    const conditions = await repo.listConditions({ cragId: 'crag-sokoliki' });
+    expect(conditions).toHaveLength(1);
+    expect(conditions[0].temperatureC).toBe(14);
+    const [condSql, condParams] = queryMock.mock.calls[2];
+    expect(condSql).toContain('$1');
+    expect(condParams).toEqual(['crag-sokoliki']);
+  });
 });

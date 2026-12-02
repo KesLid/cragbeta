@@ -90,6 +90,32 @@ CREATE TABLE IF NOT EXISTS comments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS user_projects (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  route_id TEXT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'working', 'close', 'sent')),
+  priority INTEGER NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+  sessions_count INTEGER NOT NULL DEFAULT 0 CHECK (sessions_count >= 0),
+  highpoint_note TEXT NOT NULL DEFAULT '',
+  target_date DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, route_id)
+);
+
+CREATE TABLE IF NOT EXISTS crag_conditions (
+  id TEXT PRIMARY KEY,
+  crag_id TEXT NOT NULL REFERENCES crags(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rock_status TEXT NOT NULL CHECK (rock_status IN ('dry', 'damp', 'wet', 'icy')),
+  friction TEXT NOT NULL CHECK (friction IN ('great', 'good', 'poor')),
+  crowd_level TEXT NOT NULL CHECK (crowd_level IN ('quiet', 'moderate', 'busy')),
+  temperature_c INTEGER NOT NULL CHECK (temperature_c BETWEEN -30 AND 50),
+  notes TEXT NOT NULL DEFAULT '',
+  reported_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Indexes on frequently filtered and joined columns
 CREATE INDEX IF NOT EXISTS idx_routes_crag_id ON routes(crag_id);
 CREATE INDEX IF NOT EXISTS idx_routes_style ON routes(style);
@@ -102,3 +128,5 @@ CREATE INDEX IF NOT EXISTS idx_beta_guides_user_id ON beta_guides(user_id);
 CREATE INDEX IF NOT EXISTS idx_beta_steps_beta_id ON beta_steps(beta_id, step_number);
 CREATE INDEX IF NOT EXISTS idx_beta_votes_beta_id ON beta_votes(beta_id);
 CREATE INDEX IF NOT EXISTS idx_comments_beta_id ON comments(beta_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_user_projects_user_id ON user_projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_crag_conditions_crag_reported ON crag_conditions(crag_id, reported_at DESC);

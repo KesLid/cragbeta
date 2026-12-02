@@ -3,15 +3,22 @@ import {
   AscentFilters,
   BetaGuide,
   Comment,
+  ConditionFilters,
   Crag,
+  CragCondition,
   CreateAscentInput,
   CreateBetaGuideInput,
   CreateCommentInput,
+  CreateConditionInput,
+  CreateProjectInput,
   CreateRouteInput,
   CreateUserInput,
+  ProjectFilters,
   Route,
   RouteFilters,
+  UpdateProjectInput,
   User,
+  UserProject,
   UserWithPassword,
   VoteToggleResult,
 } from '../types';
@@ -20,13 +27,17 @@ import {
   SEED_ASCENTS,
   SEED_BETAS,
   SEED_COMMENTS,
+  SEED_CONDITIONS,
   SEED_CRAGS,
+  SEED_PROJECTS,
   SEED_ROUTES,
   SEED_USERS,
   SEED_VOTES,
   SeedAscentRecord,
   SeedBetaRecord,
   SeedCommentRecord,
+  SeedConditionRecord,
+  SeedProjectRecord,
   SeedRouteRecord,
 } from './seedData';
 
@@ -45,6 +56,8 @@ export class MemoryRepository implements CragBetaRepository {
   private betas: Map<string, SeedBetaRecord>;
   private betaVotes: Map<string, Set<string>>;
   private comments: Map<string, SeedCommentRecord>;
+  private projects: Map<string, SeedProjectRecord>;
+  private conditions: Map<string, SeedConditionRecord>;
 
   constructor(options?: { seed?: boolean }) {
     const shouldSeed = options?.seed ?? true;
@@ -55,6 +68,8 @@ export class MemoryRepository implements CragBetaRepository {
     this.betas = new Map();
     this.betaVotes = new Map();
     this.comments = new Map();
+    this.projects = new Map();
+    this.conditions = new Map();
 
     if (shouldSeed) {
       this.loadSeedData();
@@ -89,6 +104,12 @@ export class MemoryRepository implements CragBetaRepository {
     }
     for (const comment of SEED_COMMENTS) {
       this.comments.set(comment.id, { ...comment });
+    }
+    for (const project of SEED_PROJECTS) {
+      this.projects.set(project.id, { ...project });
+    }
+    for (const condition of SEED_CONDITIONS) {
+      this.conditions.set(condition.id, { ...condition });
     }
   }
 
@@ -162,6 +183,29 @@ export class MemoryRepository implements CragBetaRepository {
     const author = this.users.get(record.userId);
     return {
       ...record,
+      userDisplayName: author?.displayName ?? 'Wspinacz',
+    };
+  }
+
+  private hydrateProject(record: SeedProjectRecord): UserProject {
+    const route = this.routes.get(record.routeId);
+    const crag = route ? this.crags.get(route.cragId) : undefined;
+    return {
+      ...record,
+      routeName: route?.name ?? 'Nieznana droga',
+      routeGradePl: route?.gradePl ?? 'VI',
+      routeGradeFr: route?.gradeFr ?? '6a',
+      cragId: route?.cragId ?? '',
+      cragName: crag?.name ?? 'Nieznany rejon',
+    };
+  }
+
+  private hydrateCondition(record: SeedConditionRecord): CragCondition {
+    const crag = this.crags.get(record.cragId);
+    const author = this.users.get(record.userId);
+    return {
+      ...record,
+      cragName: crag?.name ?? 'Nieznany rejon',
       userDisplayName: author?.displayName ?? 'Wspinacz',
     };
   }
@@ -353,5 +397,97 @@ export class MemoryRepository implements CragBetaRepository {
     };
     this.comments.set(record.id, record);
     return this.hydrateComment(record);
+  }
+
+  async listProjects(filters?: ProjectFilters): Promise<UserProject[]> {
+    return Array.from(this.projects.values())
+      .filter((project) => {
+        if (filters?.userId && project.userId !== filters.userId) {
+          return false;
+        }
+        if (filters?.status && project.status !== filters.status) {
+          return false;
+        }
+        return true;
+      })
+      .map((record) => this.hydrateProject(record))
+      .sort((a, b) => {
+        if (a.priority !== b.priority) {
+          return a.priority - b.priority;
+        }
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+  }
+
+  async findProjectById(id: string): Promise<UserProject | null> {
+    const record = this.projects.get(id);
+    return record ? this.hydrateProject(record) : null;
+  }
+
+  async findProjectByUserAndRoute(userId: string, routeId: string): Promise<UserProject | null> {
+    for (const record of this.projects.values()) {
+      if (record.userId === userId && record.routeId === routeId) {
+        return this.hydrateProject(record);
+      }
+    }
+    return null;
+  }
+
+  async createProject(input: CreateProjectInput): Promise<UserProject> {
+    const now = new Date().toISOString();
+    const record: SeedProjectRecord = {
+      ...input,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.projects.set(record.id, record);
+    return this.hydrateProject(record);
+  }
+
+  async updateProject(id: string, input: UpdateProjectInput): Promise<UserProject | null> {
+    const existing = this.projects.get(id);
+    if (!existing) {
+      return null;
+    }
+
+    const updated: SeedProjectRecord = {
+      ...existing,
+      status: input.status !== undefined ? input.status : existing.status,
+      priority: input.priority !== undefined ? input.priority : existing.priority,
+      sessionsCount:
+        input.sessionsCount !== undefined ? input.sessionsCount : existing.sessionsCount,
+      highpointNote:
+        input.highpointNote !== undefined ? input.highpointNote : existing.highpointNote,
+      targetDate: input.targetDate !== undefined ? input.targetDate : existing.targetDate,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.projects.set(id, updated);
+    return this.hydrateProject(updated);
+  }
+
+  async deleteProject(id: string): Promise<boolean> {
+    return this.projects.delete(id);
+  }
+
+  async listConditions(filters?: ConditionFilters): Promise<CragCondition[]> {
+    return Array.from(this.conditions.values())
+      .filter((condition) => {
+        if (filters?.cragId && condition.cragId !== filters.cragId) {
+          return false;
+        }
+        return true;
+      })
+      .map((record) => this.hydrateCondition(record))
+      .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt));
+  }
+
+  async createCondition(input: CreateConditionInput): Promise<CragCondition> {
+    const record: SeedConditionRecord = {
+      ...input,
+      reportedAt: new Date().toISOString(),
+    };
+    this.conditions.set(record.id, record);
+    return this.hydrateCondition(record);
   }
 }

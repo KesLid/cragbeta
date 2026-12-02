@@ -7,17 +7,29 @@ import {
   BetaGuide,
   BetaStep,
   Comment,
+  ConditionFilters,
   Crag,
+  CragCondition,
   CreateAscentInput,
   CreateBetaGuideInput,
   CreateCommentInput,
+  CreateConditionInput,
+  CreateProjectInput,
   CreateRouteInput,
   CreateUserInput,
+  CrowdLevel,
+  FrictionLevel,
   Limb,
+  ProjectFilters,
+  ProjectPriority,
+  ProjectStatus,
+  RockStatus,
   Route,
   RouteFilters,
   RouteStyle,
+  UpdateProjectInput,
   User,
+  UserProject,
   UserWithPassword,
   VoteToggleResult,
 } from '../types';
@@ -128,6 +140,38 @@ interface CommentRow {
   created_at: Date | string;
 }
 
+interface ProjectRow {
+  id: string;
+  user_id: string;
+  route_id: string;
+  route_name: string;
+  route_grade_pl: string;
+  route_grade_fr: string;
+  crag_id: string;
+  crag_name: string;
+  status: ProjectStatus;
+  priority: number;
+  sessions_count: number;
+  highpoint_note: string;
+  target_date: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface ConditionRow {
+  id: string;
+  crag_id: string;
+  crag_name: string;
+  user_id: string;
+  user_display_name: string;
+  rock_status: RockStatus;
+  friction: FrictionLevel;
+  crowd_level: CrowdLevel;
+  temperature_c: number;
+  notes: string;
+  reported_at: Date | string;
+}
+
 function mapUser(row: UserRow): User {
   return {
     id: row.id,
@@ -223,6 +267,42 @@ function mapComment(row: CommentRow): Comment {
   };
 }
 
+function mapProject(row: ProjectRow): UserProject {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    routeId: row.route_id,
+    routeName: row.route_name,
+    routeGradePl: row.route_grade_pl,
+    routeGradeFr: row.route_grade_fr,
+    cragId: row.crag_id,
+    cragName: row.crag_name,
+    status: row.status,
+    priority: Number(row.priority) as ProjectPriority,
+    sessionsCount: Number(row.sessions_count),
+    highpointNote: row.highpoint_note,
+    targetDate: row.target_date ? toDateOnlyString(row.target_date) : null,
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at),
+  };
+}
+
+function mapCondition(row: ConditionRow): CragCondition {
+  return {
+    id: row.id,
+    cragId: row.crag_id,
+    cragName: row.crag_name,
+    userId: row.user_id,
+    userDisplayName: row.user_display_name,
+    rockStatus: row.rock_status,
+    friction: row.friction,
+    crowdLevel: row.crowd_level,
+    temperatureC: Number(row.temperature_c),
+    notes: row.notes,
+    reportedAt: toIsoString(row.reported_at),
+  };
+}
+
 const ROUTE_SELECT_SQL = `
   SELECT
     r.id,
@@ -268,6 +348,46 @@ const ASCENT_SELECT_SQL = `
   INNER JOIN routes r ON r.id = a.route_id
   INNER JOIN crags c ON c.id = r.crag_id
   INNER JOIN users u ON u.id = a.user_id
+`;
+
+const PROJECT_SELECT_SQL = `
+  SELECT
+    p.id,
+    p.user_id,
+    p.route_id,
+    r.name AS route_name,
+    r.grade_pl AS route_grade_pl,
+    r.grade_fr AS route_grade_fr,
+    r.crag_id,
+    c.name AS crag_name,
+    p.status,
+    p.priority,
+    p.sessions_count,
+    p.highpoint_note,
+    p.target_date,
+    p.created_at,
+    p.updated_at
+  FROM user_projects p
+  INNER JOIN routes r ON r.id = p.route_id
+  INNER JOIN crags c ON c.id = r.crag_id
+`;
+
+const CONDITION_SELECT_SQL = `
+  SELECT
+    cc.id,
+    cc.crag_id,
+    c.name AS crag_name,
+    cc.user_id,
+    u.display_name AS user_display_name,
+    cc.rock_status,
+    cc.friction,
+    cc.crowd_level,
+    cc.temperature_c,
+    cc.notes,
+    cc.reported_at
+  FROM crag_conditions cc
+  INNER JOIN crags c ON c.id = cc.crag_id
+  INNER JOIN users u ON u.id = cc.user_id
 `;
 
 export class PgRepository implements CragBetaRepository {
@@ -707,5 +827,138 @@ export class PgRepository implements CragBetaRepository {
       [input.id]
     );
     return mapComment(result.rows[0]);
+  }
+
+  async listProjects(filters?: ProjectFilters): Promise<UserProject[]> {
+    const userId = filters?.userId ?? null;
+    const status = filters?.status ?? null;
+
+    const result = await this.pool.query<ProjectRow>(
+      `${PROJECT_SELECT_SQL}
+       WHERE ($1::text IS NULL OR p.user_id = $1)
+         AND ($2::text IS NULL OR p.status = $2)
+       ORDER BY p.priority ASC, p.updated_at DESC`,
+      [userId, status]
+    );
+    return result.rows.map(mapProject);
+  }
+
+  async findProjectById(id: string): Promise<UserProject | null> {
+    const result = await this.pool.query<ProjectRow>(
+      `${PROJECT_SELECT_SQL}
+       WHERE p.id = $1`,
+      [id]
+    );
+    return result.rows[0] ? mapProject(result.rows[0]) : null;
+  }
+
+  async findProjectByUserAndRoute(userId: string, routeId: string): Promise<UserProject | null> {
+    const result = await this.pool.query<ProjectRow>(
+      `${PROJECT_SELECT_SQL}
+       WHERE p.user_id = $1 AND p.route_id = $2`,
+      [userId, routeId]
+    );
+    return result.rows[0] ? mapProject(result.rows[0]) : null;
+  }
+
+  async createProject(input: CreateProjectInput): Promise<UserProject> {
+    await this.pool.query(
+      `INSERT INTO user_projects (
+         id, user_id, route_id, status, priority, sessions_count, highpoint_note, target_date
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        input.id,
+        input.userId,
+        input.routeId,
+        input.status,
+        input.priority,
+        input.sessionsCount,
+        input.highpointNote,
+        input.targetDate,
+      ]
+    );
+
+    const created = await this.findProjectById(input.id);
+    if (!created) {
+      throw new Error('Failed to load newly created project');
+    }
+    return created;
+  }
+
+  async updateProject(id: string, input: UpdateProjectInput): Promise<UserProject | null> {
+    const hasTargetDate = input.targetDate !== undefined;
+    const result = await this.pool.query(
+      `UPDATE user_projects
+       SET
+         status = COALESCE($2, status),
+         priority = COALESCE($3, priority),
+         sessions_count = COALESCE($4, sessions_count),
+         highpoint_note = COALESCE($5, highpoint_note),
+         target_date = CASE WHEN $6::boolean THEN $7::date ELSE target_date END,
+         updated_at = NOW()
+       WHERE id = $1`,
+      [
+        id,
+        input.status ?? null,
+        input.priority ?? null,
+        input.sessionsCount ?? null,
+        input.highpointNote ?? null,
+        hasTargetDate,
+        input.targetDate ?? null,
+      ]
+    );
+
+    if ((result.rowCount ?? 0) === 0) {
+      return null;
+    }
+
+    return this.findProjectById(id);
+  }
+
+  async deleteProject(id: string): Promise<boolean> {
+    const result = await this.pool.query(`DELETE FROM user_projects WHERE id = $1`, [id]);
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async listConditions(filters?: ConditionFilters): Promise<CragCondition[]> {
+    const cragId = filters?.cragId ?? null;
+
+    const result = await this.pool.query<ConditionRow>(
+      `${CONDITION_SELECT_SQL}
+       WHERE ($1::text IS NULL OR cc.crag_id = $1)
+       ORDER BY cc.reported_at DESC`,
+      [cragId]
+    );
+    return result.rows.map(mapCondition);
+  }
+
+  async createCondition(input: CreateConditionInput): Promise<CragCondition> {
+    await this.pool.query(
+      `INSERT INTO crag_conditions (
+         id, crag_id, user_id, rock_status, friction, crowd_level, temperature_c, notes
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        input.id,
+        input.cragId,
+        input.userId,
+        input.rockStatus,
+        input.friction,
+        input.crowdLevel,
+        input.temperatureC,
+        input.notes,
+      ]
+    );
+
+    const result = await this.pool.query<ConditionRow>(
+      `${CONDITION_SELECT_SQL}
+       WHERE cc.id = $1`,
+      [input.id]
+    );
+    if (!result.rows[0]) {
+      throw new Error('Failed to load newly created crag condition');
+    }
+    return mapCondition(result.rows[0]);
   }
 }

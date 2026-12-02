@@ -2,6 +2,11 @@ import {
   AscentStyle,
   BetaStep,
   Crag,
+  CrowdLevel,
+  FrictionLevel,
+  ProjectPriority,
+  ProjectStatus,
+  RockStatus,
   RouteStyle,
   UserWithPassword,
 } from '../types';
@@ -57,6 +62,31 @@ export interface SeedCommentRecord {
   userId: string;
   body: string;
   createdAt: string;
+}
+
+export interface SeedProjectRecord {
+  id: string;
+  userId: string;
+  routeId: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  sessionsCount: number;
+  highpointNote: string;
+  targetDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SeedConditionRecord {
+  id: string;
+  cragId: string;
+  userId: string;
+  rockStatus: RockStatus;
+  friction: FrictionLevel;
+  crowdLevel: CrowdLevel;
+  temperatureC: number;
+  notes: string;
+  reportedAt: string;
 }
 
 // Bcrypt hash of demo seed password "cragbeta123" (matching database/seed.sql)
@@ -575,5 +605,160 @@ export const SEED_COMMENTS: SeedCommentRecord[] = [
     userId: 'user-tomek',
     body: 'W chłodny dzień tarcie na tej kryształowej półce jest niesamowite. Świetny opis!',
     createdAt: '2025-05-31T10:00:00.000Z',
+  },
+];
+
+export const SEED_PROJECTS: SeedProjectRecord[] = [
+  {
+    id: 'project-1',
+    userId: 'user-kasia',
+    routeId: 'route-krakowski-desant',
+    status: 'close',
+    priority: 1,
+    sessionsCount: 4,
+    highpointNote: 'Spadłam z ostatniej klamy tuż pod łańcuchem po dobrym przejściu dwójek.',
+    targetDate: '2025-07-15',
+    createdAt: '2025-05-20T10:00:00.000Z',
+    updatedAt: '2025-06-05T18:30:00.000Z',
+  },
+  {
+    id: 'project-2',
+    userId: 'user-kasia',
+    routeId: 'route-biala-dama',
+    status: 'working',
+    priority: 1,
+    sessionsCount: 2,
+    highpointNote: 'Wszystkie ruchy pojedynczo zrobione, trzeba połączyć kruks z wyjściem.',
+    targetDate: '2025-08-20',
+    createdAt: '2025-05-28T09:00:00.000Z',
+    updatedAt: '2025-06-06T17:15:00.000Z',
+  },
+  {
+    id: 'project-3',
+    userId: 'user-kasia',
+    routeId: 'route-sokolikowy-kant',
+    status: 'planned',
+    priority: 2,
+    sessionsCount: 0,
+    highpointNote: 'Planowany wyjazd weekendowy w Sokoliki w lipcu.',
+    targetDate: '2025-07-26',
+    createdAt: '2025-06-01T12:00:00.000Z',
+    updatedAt: '2025-06-01T12:00:00.000Z',
+  },
+  {
+    id: 'project-4',
+    userId: 'user-kasia',
+    routeId: 'route-lewy-okap',
+    status: 'sent',
+    priority: 2,
+    sessionsCount: 4,
+    highpointNote: 'Domknięte czystym RP po dopracowaniu podhaczenia palców.',
+    targetDate: '2025-05-15',
+    createdAt: '2025-05-01T08:30:00.000Z',
+    updatedAt: '2025-05-11T19:05:00.000Z',
+  },
+  {
+    id: 'project-5',
+    userId: 'user-tomek',
+    routeId: 'route-czarownica-direct',
+    status: 'working',
+    priority: 2,
+    sessionsCount: 3,
+    highpointNote: 'Dolne ruchy z oblaków pewne, ćwiczę siłowe wyjście mantlowe.',
+    targetDate: '2025-09-10',
+    createdAt: '2025-06-02T14:00:00.000Z',
+    updatedAt: '2025-06-07T16:40:00.000Z',
+  },
+  {
+    id: 'project-6',
+    userId: 'user-marta',
+    routeId: 'route-krolowa-rzedkowic',
+    status: 'planned',
+    priority: 3,
+    sessionsCount: 1,
+    highpointNote: 'Pierwsza wstawka rozpoznawcza — mocny ciąg wytrzymałościowy.',
+    targetDate: null,
+    createdAt: '2025-06-03T11:20:00.000Z',
+    updatedAt: '2025-06-04T15:00:00.000Z',
+  },
+];
+
+export const SEED_CONDITIONS: SeedConditionRecord[] = [
+  {
+    id: 'cond-kobylanska-1',
+    cragId: 'crag-kobylanska',
+    userId: 'user-kasia',
+    rockStatus: 'dry',
+    friction: 'great',
+    crowdLevel: 'moderate',
+    temperatureC: 16,
+    notes: 'Suchy wapień od samego rana, lekki wiatr w dolinie i świetne tarcie na płytach.',
+    reportedAt: '2025-06-08T08:30:00.000Z',
+  },
+  {
+    id: 'cond-kobylanska-0',
+    cragId: 'crag-kobylanska',
+    userId: 'user-tomek',
+    rockStatus: 'damp',
+    friction: 'poor',
+    crowdLevel: 'quiet',
+    temperatureC: 13,
+    notes: 'Po nocnym deszczu dolne chwyty na Filarze jeszcze lekko wilgotne.',
+    reportedAt: '2025-06-06T07:45:00.000Z',
+  },
+  {
+    id: 'cond-podlesice-1',
+    cragId: 'crag-podlesice',
+    userId: 'user-tomek',
+    rockStatus: 'dry',
+    friction: 'great',
+    crowdLevel: 'busy',
+    temperatureC: 18,
+    notes: 'Góra Zborów całkowicie sucha, w południe sporo zespołów pod klasykami.',
+    reportedAt: '2025-06-08T10:15:00.000Z',
+  },
+  {
+    id: 'cond-rzedkowice-1',
+    cragId: 'crag-rzedkowice',
+    userId: 'user-kasia',
+    rockStatus: 'dry',
+    friction: 'good',
+    crowdLevel: 'moderate',
+    temperatureC: 19,
+    notes: 'Okiennik i Lewy Okap suche; po 14:00 robi się cieplej na południowych wystawach.',
+    reportedAt: '2025-06-07T13:20:00.000Z',
+  },
+  {
+    id: 'cond-sokoliki-1',
+    cragId: 'crag-sokoliki',
+    userId: 'user-piotr',
+    rockStatus: 'dry',
+    friction: 'great',
+    crowdLevel: 'quiet',
+    temperatureC: 14,
+    notes: 'Chłodny poranek w Rudawach — granit klei rewelacyjnie, pod Krzywą Turnią niemal pusto.',
+    reportedAt: '2025-06-08T09:00:00.000Z',
+  },
+  {
+    id: 'cond-zimny-dol-1',
+    cragId: 'crag-zimny-dol',
+    userId: 'user-marta',
+    rockStatus: 'damp',
+    friction: 'good',
+    crowdLevel: 'quiet',
+    temperatureC: 15,
+    notes: 'Górne krawędzie w okapach suche i z dobrym tarciem, dolne wyjścia lekko wilgotne po rosie.',
+    reportedAt: '2025-06-07T16:10:00.000Z',
+  },
+  {
+    id: 'cond-ciezkowice-1',
+    cragId: 'crag-ciezkowice',
+    userId: 'user-marta',
+    rockStatus: 'wet',
+    friction: 'poor',
+    crowdLevel: 'quiet',
+    temperatureC: 17,
+    notes: 'Po wczorajszej burzy piaskowiec wciąż nasiąknięty — prosimy wstrzymać się ze wspinaniem do przeschnięcia!',
+    reportedAt: '2025-06-07T18:00:00.000Z',
   },
 ];

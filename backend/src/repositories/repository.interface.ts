@@ -3,15 +3,22 @@ import {
   AscentFilters,
   BetaGuide,
   Comment,
+  ConditionFilters,
   Crag,
+  CragCondition,
   CreateAscentInput,
   CreateBetaGuideInput,
   CreateCommentInput,
+  CreateConditionInput,
+  CreateProjectInput,
   CreateRouteInput,
   CreateUserInput,
+  ProjectFilters,
   Route,
   RouteFilters,
+  UpdateProjectInput,
   User,
+  UserProject,
   UserWithPassword,
   VoteToggleResult,
 } from '../types';
@@ -48,4 +55,16 @@ export interface CragBetaRepository {
   // Comments
   listCommentsForBeta(betaId: string): Promise<Comment[]>;
   createComment(input: CreateCommentInput): Promise<Comment>;
+
+  // User Projects
+  listProjects(filters?: ProjectFilters): Promise<UserProject[]>;
+  findProjectById(id: string): Promise<UserProject | null>;
+  findProjectByUserAndRoute(userId: string, routeId: string): Promise<UserProject | null>;
+  createProject(input: CreateProjectInput): Promise<UserProject>;
+  updateProject(id: string, input: UpdateProjectInput): Promise<UserProject | null>;
+  deleteProject(id: string): Promise<boolean>;
+
+  // Crag Conditions
+  listConditions(filters?: ConditionFilters): Promise<CragCondition[]>;
+  createCondition(input: CreateConditionInput): Promise<CragCondition>;
 }

@@ -505,3 +505,164 @@ VALUES
     '2025-05-31T10:00:00Z'
   )
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO user_projects (
+  id, user_id, route_id, status, priority, sessions_count, highpoint_note, target_date, created_at, updated_at
+)
+VALUES
+  (
+    'project-1',
+    'user-kasia',
+    'route-krakowski-desant',
+    'close',
+    1,
+    4,
+    'Spadłam z ostatniej klamy tuż pod łańcuchem po dobrym przejściu dwójek.',
+    '2025-07-15',
+    '2025-05-20T10:00:00Z',
+    '2025-06-05T18:30:00Z'
+  ),
+  (
+    'project-2',
+    'user-kasia',
+    'route-biala-dama',
+    'working',
+    1,
+    2,
+    'Wszystkie ruchy pojedynczo zrobione, trzeba połączyć kruks z wyjściem.',
+    '2025-08-20',
+    '2025-05-28T09:00:00Z',
+    '2025-06-06T17:15:00Z'
+  ),
+  (
+    'project-3',
+    'user-kasia',
+    'route-sokolikowy-kant',
+    'planned',
+    2,
+    0,
+    'Planowany wyjazd weekendowy w Sokoliki w lipcu.',
+    '2025-07-26',
+    '2025-06-01T12:00:00Z',
+    '2025-06-01T12:00:00Z'
+  ),
+  (
+    'project-4',
+    'user-kasia',
+    'route-lewy-okap',
+    'sent',
+    2,
+    4,
+    'Domknięte czystym RP po dopracowaniu podhaczenia palców.',
+    '2025-05-15',
+    '2025-05-01T08:30:00Z',
+    '2025-05-11T19:05:00Z'
+  ),
+  (
+    'project-5',
+    'user-tomek',
+    'route-czarownica-direct',
+    'working',
+    2,
+    3,
+    'Dolne ruchy z oblaków pewne, ćwiczę siłowe wyjście mantlowe.',
+    '2025-09-10',
+    '2025-06-02T14:00:00Z',
+    '2025-06-07T16:40:00Z'
+  ),
+  (
+    'project-6',
+    'user-marta',
+    'route-krolowa-rzedkowic',
+    'planned',
+    3,
+    1,
+    'Pierwsza wstawka rozpoznawcza — mocny ciąg wytrzymałościowy.',
+    NULL,
+    '2025-06-03T11:20:00Z',
+    '2025-06-04T15:00:00Z'
+  )
+ON CONFLICT (user_id, route_id) DO NOTHING;
+
+INSERT INTO crag_conditions (
+  id, crag_id, user_id, rock_status, friction, crowd_level, temperature_c, notes, reported_at
+)
+VALUES
+  (
+    'cond-kobylanska-1',
+    'crag-kobylanska',
+    'user-kasia',
+    'dry',
+    'great',
+    'moderate',
+    16,
+    'Suchy wapień od samego rana, lekki wiatr w dolinie i świetne tarcie na płytach.',
+    '2025-06-08T08:30:00Z'
+  ),
+  (
+    'cond-kobylanska-0',
+    'crag-kobylanska',
+    'user-tomek',
+    'damp',
+    'poor',
+    'quiet',
+    13,
+    'Po nocnym deszczu dolne chwyty na Filarze jeszcze lekko wilgotne.',
+    '2025-06-06T07:45:00Z'
+  ),
+  (
+    'cond-podlesice-1',
+    'crag-podlesice',
+    'user-tomek',
+    'dry',
+    'great',
+    'busy',
+    18,
+    'Góra Zborów całkowicie sucha, w południe sporo zespołów pod klasykami.',
+    '2025-06-08T10:15:00Z'
+  ),
+  (
+    'cond-rzedkowice-1',
+    'crag-rzedkowice',
+    'user-kasia',
+    'dry',
+    'good',
+    'moderate',
+    19,
+    'Okiennik i Lewy Okap suche; po 14:00 robi się cieplej na południowych wystawach.',
+    '2025-06-07T13:20:00Z'
+  ),
+  (
+    'cond-sokoliki-1',
+    'crag-sokoliki',
+    'user-piotr',
+    'dry',
+    'great',
+    'quiet',
+    14,
+    'Chłodny poranek w Rudawach — granit klei rewelacyjnie, pod Krzywą Turnią niemal pusto.',
+    '2025-06-08T09:00:00Z'
+  ),
+  (
+    'cond-zimny-dol-1',
+    'crag-zimny-dol',
+    'user-marta',
+    'damp',
+    'good',
+    'quiet',
+    15,
+    'Górne krawędzie w okapach suche i z dobrym tarciem, dolne wyjścia lekko wilgotne po rosie.',
+    '2025-06-07T16:10:00Z'
+  ),
+  (
+    'cond-ciezkowice-1',
+    'crag-ciezkowice',
+    'user-marta',
+    'wet',
+    'poor',
+    'quiet',
+    17,
+    'Po wczorajszej burzy piaskowiec wciąż nasiąknięty — prosimy wstrzymać się ze wspinaniem do przeschnięcia!',
+    '2025-06-07T18:00:00Z'
+  )
+ON CONFLICT (id) DO NOTHING;

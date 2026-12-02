@@ -3,6 +3,28 @@ import { z } from 'zod';
 export const routeStyleEnum = z.enum(['sport', 'boulder', 'trad']);
 export const ascentStyleEnum = z.enum(['OS', 'Flash', 'RP', 'PP', 'TR']);
 export const limbEnum = z.enum(['LH', 'RH', 'LF', 'RF', 'BODY']);
+export const projectStatusEnum = z.enum(['planned', 'working', 'close', 'sent']);
+export const rockStatusEnum = z.enum(['dry', 'damp', 'wet', 'icy']);
+export const frictionLevelEnum = z.enum(['great', 'good', 'poor']);
+export const crowdLevelEnum = z.enum(['quiet', 'moderate', 'busy']);
+
+const projectPrioritySchema = z.coerce
+  .number()
+  .int('Priorytet musi być liczbą całkowitą (1, 2 lub 3).')
+  .refine((value): value is 1 | 2 | 3 => value === 1 || value === 2 || value === 3, {
+    message: 'Priorytet musi wynosić 1 (Wysoki), 2 (Średni) lub 3 (Niski).',
+  });
+
+const nullableTargetDateSchema = z
+  .union([
+    z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data docelowa musi mieć format YYYY-MM-DD.'),
+    z.literal(''),
+    z.null(),
+  ])
+  .transform((value) => (value === '' ? null : value));
 
 export const registerSchema = z.object({
   username: z
@@ -102,9 +124,65 @@ export const createCommentSchema = z.object({
   body: z.string().trim().min(1, 'Treść komentarza nie może być pusta.').max(1500),
 });
 
+export const projectQuerySchema = z.object({
+  userId: z.string().trim().min(1).optional(),
+  status: projectStatusEnum.optional(),
+});
+
+export const createProjectSchema = z.object({
+  routeId: z.string().trim().min(1, 'Wybierz drogę do projektu.'),
+  status: projectStatusEnum.optional().default('planned'),
+  priority: projectPrioritySchema.optional().default(2),
+  sessionsCount: z.coerce
+    .number()
+    .int()
+    .min(0, 'Liczba sesji nie może być ujemna.')
+    .max(1000)
+    .optional()
+    .default(0),
+  highpointNote: z.string().trim().max(1000).optional().default(''),
+  targetDate: nullableTargetDateSchema.optional().default(null),
+});
+
+export const updateProjectSchema = z
+  .object({
+    status: projectStatusEnum.optional(),
+    priority: projectPrioritySchema.optional(),
+    sessionsCount: z.coerce
+      .number()
+      .int()
+      .min(0, 'Liczba sesji nie może być ujemna.')
+      .max(1000)
+      .optional(),
+    highpointNote: z.string().trim().max(1000).optional(),
+    targetDate: nullableTargetDateSchema.optional(),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'Podaj co najmniej jedno pole do aktualizacji projektu.',
+  });
+
+export const conditionQuerySchema = z.object({
+  cragId: z.string().trim().min(1).optional(),
+});
+
+export const createConditionSchema = z.object({
+  rockStatus: rockStatusEnum,
+  friction: frictionLevelEnum,
+  crowdLevel: crowdLevelEnum,
+  temperatureC: z.coerce
+    .number()
+    .int('Temperatura musi być liczbą całkowitą w °C.')
+    .min(-30, 'Temperatura musi mieścić się w przedziale od -30 do 50 °C.')
+    .max(50, 'Temperatura musi mieścić się w przedziale od -30 do 50 °C.'),
+  notes: z.string().trim().max(1000).optional().default(''),
+});
+
 export type RegisterPayload = z.infer<typeof registerSchema>;
 export type LoginPayload = z.infer<typeof loginSchema>;
 export type CreateRoutePayload = z.infer<typeof createRouteSchema>;
 export type CreateAscentPayload = z.infer<typeof createAscentSchema>;
 export type CreateBetaPayload = z.infer<typeof createBetaSchema>;
 export type CreateCommentPayload = z.infer<typeof createCommentSchema>;
+export type CreateProjectPayload = z.infer<typeof createProjectSchema>;
+export type UpdateProjectPayload = z.infer<typeof updateProjectSchema>;
+export type CreateConditionPayload = z.infer<typeof createConditionSchema>;
