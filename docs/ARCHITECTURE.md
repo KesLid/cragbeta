@@ -34,13 +34,13 @@ flowchart TD
 
 ## 2. Model bazy danych (PostgreSQL ERD)
 
-Schemat relacyjny (`database/schema.sql`) jest znormalizowany i wymusza integralność danych na poziomie bazy poprzez:
+Schemat relacyjny (`database/schema.sql`, rozwijany także poprzez migracje w `database/migrations/`, m.in. `002_projects_and_conditions.sql`) jest znormalizowany i wymusza integralność danych na poziomie bazy poprzez:
 
 - klucze główne (`UUID` / `TEXT`),
 - klucze obce z kaskadowym usuwaniem (`ON DELETE CASCADE`),
-- ograniczenia `CHECK` dla ocen (`rating BETWEEN 1 AND 5`), znormalizowanych współrzędnych chwytów (`hold_x`, `hold_y` w przedziale `0..100`), typów dróg (`sport`, `boulder`, `trad`), stylów przejść (`OS`, `Flash`, `RP`, `PP`, `TR`) oraz kończyn (`LH`, `RH`, `LF`, `RF`, `BODY`),
-- ograniczenie unikalności `UNIQUE (beta_id, user_id)` w tabeli `beta_votes` zapobiegające wielokrotnemu głosowaniu tego samego wspinacza na tę samą betę,
-- indeksy na najczęściej filtrowanych kolumnach (`routes.crag_id`, `routes.style`, `ascents.user_id`, `ascents.route_id`, `beta_guides.route_id`, `beta_steps.beta_id`, `comments.beta_id`).
+- ograniczenia `CHECK` dla ocen (`rating BETWEEN 1 AND 5`), znormalizowanych współrzędnych chwytów (`hold_x`, `hold_y` w przedziale `0..100`), typów dróg (`sport`, `boulder`, `trad`), stylów przejść (`OS`, `Flash`, `RP`, `PP`, `TR`), kończyn (`LH`, `RH`, `LF`, `RF`, `BODY`), statusów i priorytetów projektów (`planned`/`working`/`close`/`sent`, `priority BETWEEN 1 AND 3`, `sessions_count >= 0`) oraz raportów warunków w skałach (`rock_status`, `friction`, `crowd_level`, `temperature_c BETWEEN -30 AND 50`),
+- ograniczenia unikalności `UNIQUE (beta_id, user_id)` w tabeli `beta_votes` oraz `UNIQUE (user_id, route_id)` w tabeli `user_projects`,
+- indeksy na najczęściej filtrowanych kolumnach (`routes.crag_id`, `routes.style`, `ascents.user_id`, `ascents.route_id`, `beta_guides.route_id`, `beta_steps.beta_id`, `comments.beta_id`, `user_projects.user_id`, `crag_conditions(crag_id, reported_at DESC)`).
 
 ```mermaid
 erDiagram
@@ -49,11 +49,15 @@ erDiagram
     users ||--o{ beta_guides : "publikuje"
     users ||--o{ beta_votes : "glosuje"
     users ||--o{ comments : "komentuje"
+    users ||--o{ user_projects : "sledzi projekty"
+    users ||--o{ crag_conditions : "zglasza warunki"
 
     crags ||--o{ routes : "zawiera"
+    crags ||--o{ crag_conditions : "posiada raporty"
 
     routes ||--o{ ascents : "posiada przejscia"
     routes ||--o{ beta_guides : "posiada bety"
+    routes ||--o{ user_projects : "jest projektem"
 
     beta_guides ||--o{ beta_steps : "sklada sie z krokow"
     beta_guides ||--o{ beta_votes : "otrzymuje glosy"
@@ -145,6 +149,31 @@ erDiagram
         text body
         timestamptz created_at
     }
+
+    user_projects {
+        text id PK
+        text user_id FK
+        text route_id FK
+        text status "planned | working | close | sent"
+        int priority "1..3"
+        int sessions_count ">= 0"
+        text highpoint_note
+        date target_date
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    crag_conditions {
+        text id PK
+        text crag_id FK
+        text user_id FK
+        text rock_status "dry | damp | wet | icy"
+        text friction "great | good | poor"
+        text crowd_level "quiet | moderate | busy"
+        int temperature_c "-30..50"
+        text notes
+        timestamptz reported_at
+    }
 ```
 
 ### Kontrakt słowników domenowych (Frontend ↔ Backend ↔ DB)
@@ -156,6 +185,12 @@ erDiagram
 | `BetaStep.limb` | `LH`, `RH`, `LF`, `RF`, `BODY` | Kończyna / pozycja ciała na schemacie `TopoWall` |
 | `BetaStep.holdX`, `holdY` | `0` – `100` | Znormalizowane współrzędne procentowe na ścianie SVG |
 | `Ascent.rating` | `1` – `5` | Ocena jakości drogi (gwiazdki) |
+| `UserProject.status` | `planned`, `working`, `close`, `sent` | Etap realizacji projektu (*Do spróbowania*, *W trakcie*, *Blisko*, *Zrobione*) |
+| `UserProject.priority` | `1`, `2`, `3` | Priorytet projektu (`1` Wysoki, `2` Średni, `3` Niski) |
+| `CragCondition.rockStatus` | `dry`, `damp`, `wet`, `icy` | Stan skały (*Sucho*, *Wilgotno*, *Mokro*, *Oblodzone*) |
+| `CragCondition.friction` | `great`, `good`, `poor` | Poziom tarcia (*Świetne*, *Dobre*, *Słabe*) |
+| `CragCondition.crowdLevel` | `quiet`, `moderate`, `busy` | Ruch w rejonie (*Pusto*, *Umiarkowanie*, *Tłoczno*) |
+| `CragCondition.temperatureC` | `-30` – `50` | Temperatura powietrza w °C |
 
 ---
 
@@ -182,6 +217,13 @@ Wszystkie endpointy backendu udostępniane są pod prefiksem `/api` w formacie J
 | `GET` | `/api/betas/:betaId/comments` | Publiczny | Param: `betaId` | Lista komentarzy pod wybraną betą (`Comment[]`) |
 | `POST` | `/api/betas/:betaId/comments` | Bearer JWT | `{ body }` | Dodanie komentarza do bety (`201`) |
 | `GET` | `/api/stats/user/:userId` | Publiczny | Param: `userId` | Statystyki wspinacza: piramida przejść (grade pyramid), rozkład stylów, liczba przejść, najtrudniejsza droga |
+| `GET` | `/api/projects` | Publiczny | Query: `userId?`, `status?` | Lista projektów wspinaczkowych (`UserProject[]`) |
+| `POST` | `/api/projects` | Bearer JWT | `{ routeId, status?, priority?, sessionsCount?, highpointNote?, targetDate? }` | Dodanie drogi do listy projektów (`201`), `409 Conflict` dla duplikatu `(userId, routeId)` |
+| `PATCH` | `/api/projects/:id` | Bearer JWT (właściciel) | Param: `id`, Body: `{ status?, priority?, sessionsCount?, highpointNote?, targetDate? }` | Aktualizacja projektu (`200`), `403`/`404` dla cudzych lub nieistniejących |
+| `DELETE` | `/api/projects/:id` | Bearer JWT (właściciel) | Param: `id` | Usunięcie projektu z listy (`200`/`204`), `403`/`404` dla cudzych lub nieistniejących |
+| `GET` | `/api/conditions` | Publiczny | Query: `cragId?` | Lista raportów warunków w skałach (`CragCondition[]`, od najnowszych) |
+| `GET` | `/api/crags/:cragId/conditions` | Publiczny | Param: `cragId` | Raporty warunków dla wskazanego rejonu (`CragCondition[]`, od najnowszych) lub `404` |
+| `POST` | `/api/crags/:cragId/conditions` | Bearer JWT | Param: `cragId`, Body: `{ rockStatus, friction, crowdLevel, temperatureC, notes? }` | Zgłoszenie aktualnych warunków w rejonie (`201`), `400` dla błędnych wartości, `404` dla nieistniejącego rejonu |
 
 ---
 
@@ -211,6 +253,13 @@ Wszystkie endpointy backendu udostępniane są pod prefiksem `/api` w formacie J
 - **Decyzja:** Współrzędne `(holdX, holdY)` zapisywane są w bazie i w `DemoStore` jako wartości znormalizowane w przedziale `0–100`, mapowane bezpośrednio na `viewBox` komponentu SVG `TopoWall.tsx`.
 - **Konsekwencje:** Schemat ściany skaluje się bezstratnie (wektorowo), a edytor bety może przeliczać pozycję kliknięcia kursora/palca wprost na procentowe współrzędne niezależne od rozmiaru kontenera.
 
+### ADR-05: Ewolucja schematu poprzez migracje SQL (`002_projects_and_conditions.sql`) oraz odtwarzanie sekwencji na `TopoWall`
+- **Kontekst:** Rozwój platformy o nowe moduły domenowe (*Moje Projekty* i *Warunki w skałach* w v1.1) wymaga możliwości bezpiecznego zaktualizowania istniejących instancji PostgreSQL przy jednoczesnym zachowaniu prostego startu świeżej bazy z `database/schema.sql`. Dodatkowo analiza dłuższych sekwencji bety na `TopoWall` wymaga wygodnego śledzenia kolejnych ruchów.
+- **Decyzja:**
+  - Nowe tabele `user_projects` i `crag_conditions` wraz z ograniczeniami i indeksami dodano zarówno do głównego `database/schema.sql` (dla świeżego startu w Dockerze), jak i do dedykowanego, idempotentnego pliku migracji `database/migrations/002_projects_and_conditions.sql` (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`).
+  - Komponent `TopoWall.tsx` rozszerzono o sterowanie odtwarzaniem sekwencji (`▶ Odtwórz betę` / `⏸ Pauza`, `← Poprzedni`, `Następny →`, wskaźnik `Ruch X / N`) zarządzane czystym cyklem życia timerów Reacta (automatyczne czyszczenie interwału przy pauzie, kliknięciu ręcznym lub odmontowaniu komponentu).
+- **Konsekwencje:** Istniejące bazy można migrować bez utraty danych, a odtwarzanie sekwencji ruchów na ścianie działa deterministycznie i bez wycieków timerów (co weryfikują testy jednostkowe i komponentowe).
+
 ---
 
 ## 5. Checklista Code Review i testowania kluczowych modułów
@@ -218,9 +267,9 @@ Wszystkie endpointy backendu udostępniane są pod prefiksem `/api` w formacie J
 Projekt realizuje standardy świadomego planowania architektury, przeglądu kodu oraz testowania kluczowych modułów:
 
 ### Przegląd kodu i bezpieczeństwa (Code Review Checklist)
-- [ ] **Spójność kontraktu:** Schemat SQL (`database/schema.sql`), typy backendu (`backend/src/types.ts`), typy frontendu oraz dokumentacja używają identycznych nazw pól i wartości enumów (`sport`/`boulder`/`trad`, `OS`/`Flash`/`RP`/`PP`/`TR`, `LH`/`RH`/`LF`/`RF`/`BODY`).
+- [ ] **Spójność kontraktu:** Schemat SQL (`database/schema.sql`, `database/migrations/002_projects_and_conditions.sql`), typy backendu (`backend/src/types.ts`), typy frontendu oraz dokumentacja używają identycznych nazw pól i wartości enumów (`sport`/`boulder`/`trad`, `OS`/`Flash`/`RP`/`PP`/`TR`, `LH`/`RH`/`LF`/`RF`/`BODY`, `planned`/`working`/`close`/`sent`, `dry`/`damp`/`wet`/`icy`, `great`/`good`/`poor`, `quiet`/`moderate`/`busy`).
 - [ ] **Ochrona przed SQL Injection:** Wszystkie zapytania w `pg.repository.ts` są w 100% parametryzowane (`$1`, `$2`, ...).
-- [ ] **Uwierzytelnianie i walidacja:** Hasła hashowane `bcryptjs`, brak zahardkodowanych sekretów produkcyjnych, walidacja `zod` dla wszystkich operacji zapisu (`400`/`401`/`403`/`404`).
+- [ ] **Uwierzytelnianie i walidacja:** Hasła hashowane `bcryptjs`, brak zahardkodowanych sekretów produkcyjnych, walidacja `zod` dla wszystkich operacji zapisu (`400`/`401`/`403`/`404`/`409`).
 - [ ] **Ochrona przed XSS:** Brak niebezpiecznego wstrzykiwania surowego HTML (`dangerouslySetInnerHTML`) w komponentach React.
 - [ ] **Bezpieczeństwo sieciowe:** `docker-compose.yml` eksponuje port PostgreSQL wyłącznie na `127.0.0.1:5432:5432`, a `server.ts` domyślnie nasłuchuje na `127.0.0.1`.
 - [ ] **Kompatybilność z GitHub Pages:** `frontend/vite.config.ts` posiada `base: './'`, wygenerowany `frontend/dist/index.html` używa ścieżek względnych (`./assets/...`), a odświeżenie widoku nie powoduje błędu 404.
@@ -232,11 +281,13 @@ Projekt realizuje standardy świadomego planowania architektury, przeglądu kodu
   - Rejestrowanie przejść oraz usuwanie własnych wpisów z weryfikacją uprawnień (`/api/ascents`).
   - Publikacja bety z krokami, przełączanie głosów (`upvote toggle`) i dodawanie komentarzy (`/api/betas/*`).
   - Wyliczanie piramidy przejść, statystyk stylów i najtrudniejszego przejścia (`/api/stats/user/:userId`).
+  - CRUD projektów wspinaczkowych (`/api/projects`), w tym obsługa konfliktu duplikatu (`409`), blokady edycji/usunięcia cudzych projektów (`403`) oraz walidacji Zod (`400`).
+  - Raporty warunków w skałach (`/api/conditions`, `/api/crags/:cragId/conditions`), w tym `404` dla nieistniejącego rejonu i walidacja zakresu temperatur (`-30..50`).
   - Obsługa błędów walidacji Zod (`400`), braku autoryzacji (`401`) i nieistniejących zasobów (`404`).
 - **Frontend (`frontend/src/__tests__/`, Vitest + React Testing Library + jsdom):**
   - Ranking i sortowanie wycen wspinaczkowych (skala Kurtyki) oraz agregacja piramidy przejść (`src/utils/grades.ts`).
-  - Operacje CRUD w `DemoStore` (dodawanie dróg, przejść, bet, głosowanie, komentarze, reset stanu).
+  - Operacje CRUD i persystencja w `DemoStore` (drogi, przejścia, bety, głosowanie, komentarze, projekty wspinaczkowe, raporty warunków w skałach, reset stanu).
   - Filtrowanie i wyszukiwanie w eksploratorze dróg (*Odkrywaj trasy*).
-  - Interakcja ze schematem ściany `TopoWall` oraz krokami bety.
+  - Interakcja ze schematem ściany `TopoWall`, edycja kroków oraz animowane odtwarzanie sekwencji ruchów (`▶ Odtwórz betę` / `⏸ Pauza`, przełączanie kroków).
 - **CI/CD (GitHub Actions):**
   - Automatyczny build TypeScript/Vite i uruchomienie pełnych zestawów testów dla `backend/` oraz `frontend/` przy każdym pushu i Pull Requeście do gałęzi `main`.

@@ -21,10 +21,21 @@
 ## Najważniejsze funkcje
 
 - **Rejestrowanie przejść i Piramida przejść (*Dziennik przejść*)** — zapisywanie przejść z podaniem stylu (`OS`, `Flash`, `RP`, `PP`, `TR`), liczby prób, daty, subiektywnej wyceny, oceny gwiazdkowej (`1–5`) i notatek. Automatyczna wizualizacja **piramidy przejść**, rozkładu stylów oraz najtrudniejszego zrealizowanego problemu.
-- **Interaktywna Beta na schemacie ściany (`TopoWall`)** — wektorowy schemat SVG ze znormalizowanymi współrzędnymi (`0–100`), kolorowaniem ruchów według kończyny (`LH`, `RH`, `LF`, `RF`, `BODY`) i typem chwytu (*krawądka*, *oblak*, *dziurka*, *klamka*, *ścisk*, *stopień*). Kliknięcie bezpośrednio na ścianę w edytorze **„Dodaj swoją betę”** pozwala wyznaczać kolejne kroki patentu.
+- **Moje Projekty / Ticklist (`#projects`)** — śledzenie aktywnych projektów wspinaczkowych ze statusem (*Do spróbowania*, *W trakcie*, *Blisko*, *Zrobione*), priorytetem (*Wysoki* / *Średni* / *Niski*), licznikiem sesji (`+1 sesja`), notatkami z highpointu oraz szybkim przejściem **„Zaloguj przejście”** (automatycznie oznacza projekt jako `sent` i zapisuje przejście w Dzienniku).
+- **Warunki w skałach (`#conditions`)** — aktualne raporty stanu skały (*Sucho*, *Wilgotno*, *Mokro*, *Oblodzone*), tarcia (*Świetne* / *Dobre* / *Słabe*), ruchu w rejonie (*Pusto* / *Umiarkowanie* / *Tłoczno*) i temperatury (`°C`) dla wszystkich 6 polskich rejonów, z formularzem **„Zgłoś warunki”** oraz podglądem ostatnich warunków bezpośrednio w nagłówku szczegółów drogi.
+- **Interaktywna Beta i animowane odtwarzanie sekwencji na schemacie ściany (`TopoWall`)** — wektorowy schemat SVG ze znormalizowanymi współrzędnymi (`0–100`), kolorowaniem ruchów według kończyny (`LH`, `RH`, `LF`, `RF`, `BODY`), typem chwytu (*krawądka*, *oblak*, *dziurka*, *klamka*, *ścisk*, *stopień*), edytorem **„Dodaj swoją betę”** (klikanie bezpośrednio na ścianę) oraz sterowaniem odtwarzaniem sekwencji (`▶ Odtwórz betę` / `⏸ Pauza`, `← Poprzedni`, `Następny →`, `Ruch X / N`).
 - **Katalog polskich rejonów** — wstępnie zasilony autentycznymi rejonami (m.in. Dolina Kobylańska, Podlesice, Rzędkowice, Sokoliki, Zimny Dół, Ciężkowice) z podwójną wyceną w skali **Kurtyki (`VI.1`–`VI.5`)** i **francuskiej / Fontainebleau**, filtrowaniem po rejonie, stylu (`sport`, `boulder`, `trad`), wyszukiwarką oraz formularzem dodawania nowych dróg.
 - **Społeczność, kontekst fizyczny i głosowanie** — listy bet sortowane według głosów (*upvote toggle*), kontekst wzrostu i zasięgu autora (`cm` oraz `ape index`), sekcja komentarzy pod każdym patentem oraz tablica aktywności społeczności.
 - **Architektura Dual-Mode (Live Demo + PostgreSQL API)** — identyczny frontend działa zarówno jako statyczna aplikacja SPA na GitHub Pages, jak i pełny klient REST API podłączony do Express + PostgreSQL 16 (wystarczy zdefiniować `VITE_API_URL`).
+
+---
+
+## Co nowego w v1.1
+
+- **Moje Projekty / Ticklist (`#projects`)**: pełny moduł śledzenia projektów w bazie (`user_projects`), REST API (`/api/projects`), `DemoStore` oraz interfejsie (dodawanie z kart dróg, licznik sesji, notatki z highpointu, jedno kliknięcie do zalogowania przejścia).
+- **Warunki w skałach (`#conditions`)**: tabela `crag_conditions`, endpointy `/api/conditions` i `/api/crags/:cragId/conditions`, zakładka *Rejony i warunki* z raportowaniem stanu skały oraz odznaka warunków na widoku szczegółów drogi.
+- **Animowane odtwarzanie sekwencji bety na `TopoWall`**: kontrolki `▶ Odtwórz betę` / `⏸ Pauza` i przechodzenie krok po kroku (`← Poprzedni` / `Następny →`, `Ruch X / N`).
+- **Migracja schematu SQL**: dodano plik migracji `database/migrations/002_projects_and_conditions.sql` i rozszerzono zestawy testów backendu oraz frontendu.
 
 ---
 
@@ -46,7 +57,7 @@
 cragbeta/
 ├── .github/workflows/       # GitHub Actions: CI (build & testy) oraz deploy na GitHub Pages
 ├── backend/                 # Express + TypeScript REST API, wzorzec repozytorium (PG + In-Memory), testy Vitest/Supertest
-├── database/                # schema.sql (tabele, klucze, CHECK, indeksy) oraz seed.sql (polskie rejony i drogi)
+├── database/                # schema.sql, migrations/002_projects_and_conditions.sql oraz seed.sql (polskie rejony)
 ├── docs/                    # Dokumentacja techniczna i architektoniczna (ARCHITECTURE.md)
 ├── frontend/                # Aplikacja React + Vite, interaktywny TopoWall, DemoStore, testy Vitest/RTL
 ├── docker-compose.yml       # Lokalny kontener PostgreSQL 16 bindowany wyłącznie do 127.0.0.1:5432
