@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient, isLiveDemoMode } from './api/client';
 import { CommunityView } from './components/CommunityView';
+import { ConditionsView } from './components/ConditionsView';
 import { Header } from './components/Header';
 import { LogbookView } from './components/LogbookView';
+import { ProjectsView } from './components/ProjectsView';
 import { RouteDetailView } from './components/RouteDetailView';
 import { RouteExplorerView } from './components/RouteExplorerView';
 import type {
@@ -11,12 +13,17 @@ import type {
   BetaGuide,
   Comment,
   Crag,
+  CragCondition,
   CreateAscentInput,
   CreateBetaInput,
+  CreateConditionInput,
+  CreateProjectInput,
   CreateRouteInput,
   RegisterUserInput,
   Route,
+  UpdateProjectInput,
   User,
+  UserProject,
   UserStats,
 } from './types';
 
@@ -26,6 +33,8 @@ function parseHashRoute(): { view: AppView; routeId: string | null } {
     const id = decodeURIComponent(raw.slice('route/'.length));
     if (id) return { view: 'route', routeId: id };
   }
+  if (raw === 'projects') return { view: 'projects', routeId: null };
+  if (raw === 'conditions') return { view: 'conditions', routeId: null };
   if (raw === 'logbook') return { view: 'logbook', routeId: null };
   if (raw === 'community') return { view: 'community', routeId: null };
   return { view: 'explore', routeId: null };
@@ -41,6 +50,8 @@ export const App: React.FC = () => {
   const [crags, setCrags] = useState<Crag[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [ascents, setAscents] = useState<Ascent[]>([]);
+  const [projects, setProjects] = useState<UserProject[]>([]);
+  const [conditions, setConditions] = useState<CragCondition[]>([]);
   const [allBetas, setAllBetas] = useState<BetaGuide[]>([]);
   const [routeBetas, setRouteBetas] = useState<BetaGuide[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -61,25 +72,30 @@ export const App: React.FC = () => {
   }, [toast]);
 
   const loadWorkspaceData = useCallback(async (focusRouteId?: string | null) => {
-    const [cragList, routeList, ascentList, demoUsers, activeUser] = await Promise.all([
-      apiClient.getCrags(),
-      apiClient.getRoutes(),
-      apiClient.getAscents(),
-      apiClient.getDemoUsers(),
-      apiClient.getCurrentUser(),
-    ]);
-    const [stats, recentBetas] = await Promise.all([
+    const [cragList, routeList, ascentList, conditionList, demoUsers, activeUser] =
+      await Promise.all([
+        apiClient.getCrags(),
+        apiClient.getRoutes(),
+        apiClient.getAscents(),
+        apiClient.getConditions(),
+        apiClient.getDemoUsers(),
+        apiClient.getCurrentUser(),
+      ]);
+    const [stats, recentBetas, userProjects] = await Promise.all([
       apiClient.getUserStats(activeUser.id),
       apiClient.getAllRecentBetas(routeList),
+      apiClient.getProjects({ userId: activeUser.id }),
     ]);
 
     setCrags(cragList);
     setRoutes(routeList);
     setAscents(ascentList);
+    setConditions(conditionList);
     setUsers(demoUsers);
     setCurrentUser(activeUser);
     setUserStats(stats);
     setAllBetas(recentBetas);
+    setProjects(userProjects);
 
     const targetRouteId = focusRouteId ?? null;
     if (targetRouteId) {
@@ -147,6 +163,58 @@ export const App: React.FC = () => {
     notify('Usunięto wpis z dziennika przejść.');
   };
 
+  const handleCreateProject = async (input: CreateProjectInput): Promise<UserProject> => {
+    const created = await apiClient.createProject(input);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Dodano „${created.routeName}” do projektów.`);
+    return created;
+  };
+
+  const handleUpdateProject = async (
+    projectId: string,
+    patch: UpdateProjectInput,
+  ): Promise<UserProject> => {
+    const updated = await apiClient.updateProject(projectId, patch);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Zaktualizowano projekt „${updated.routeName}”.`);
+    return updated;
+  };
+
+  const handleDeleteProject = async (projectId: string): Promise<void> => {
+    await apiClient.deleteProject(projectId);
+    await loadWorkspaceData(selectedRouteId);
+    notify('Usunięto drogę z listy projektów.');
+  };
+
+  const handleToggleProjectForRoute = async (route: Route): Promise<void> => {
+    const existing = projects.find((p) => p.routeId === route.id);
+    if (existing) {
+      await handleDeleteProject(existing.id);
+    } else {
+      await handleCreateProject({ routeId: route.id, status: 'planned', priority: 2 });
+    }
+  };
+
+  const handleLogProjectSend = async (
+    project: UserProject,
+    ascentInput: CreateAscentInput,
+  ): Promise<void> => {
+    await apiClient.createAscent(ascentInput);
+    await apiClient.updateProject(project.id, { status: 'sent' });
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Brawo! „${project.routeName}” zalogowane i oznaczone jako zrobione.`);
+  };
+
+  const handleCreateCondition = async (
+    cragId: string,
+    input: CreateConditionInput,
+  ): Promise<CragCondition> => {
+    const created = await apiClient.createCondition(cragId, input);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Zapisano raport warunków dla rejonu ${created.cragName}.`);
+    return created;
+  };
+
   const handleCreateBeta = async (
     routeId: string,
     input: CreateBetaInput,
@@ -203,6 +271,19 @@ export const App: React.FC = () => {
     ? ascents.filter((a) => a.userId === currentUser.id)
     : [];
 
+  const projectRouteIds = useMemo(
+    () => new Set(projects.map((p) => p.routeId)),
+    [projects],
+  );
+
+  const selectedRouteProject = selectedRoute
+    ? projects.find((p) => p.routeId === selectedRoute.id) ?? null
+    : null;
+
+  const selectedRouteLatestCondition = selectedRoute
+    ? conditions.find((c) => c.cragId === selectedRoute.cragId) ?? null
+    : null;
+
   return (
     <div className="app-shell">
       <Header
@@ -225,6 +306,29 @@ export const App: React.FC = () => {
             onLoadComments={handleLoadComments}
             onAddComment={handleAddComment}
             onLogAscent={handleCreateAscent}
+            project={selectedRouteProject}
+            onToggleProject={handleToggleProjectForRoute}
+            latestCondition={selectedRouteLatestCondition}
+            onOpenConditions={() => navigateTo('conditions')}
+          />
+        ) : activeView === 'projects' && currentUser ? (
+          <ProjectsView
+            currentUser={currentUser}
+            routes={routes}
+            projects={projects}
+            onCreateProject={handleCreateProject}
+            onUpdateProject={handleUpdateProject}
+            onDeleteProject={handleDeleteProject}
+            onLogProjectSend={handleLogProjectSend}
+            onOpenRoute={(id) => navigateTo('route', id)}
+          />
+        ) : activeView === 'conditions' ? (
+          <ConditionsView
+            crags={crags}
+            routes={routes}
+            conditions={conditions}
+            onCreateCondition={handleCreateCondition}
+            onExploreCragRoutes={() => navigateTo('explore')}
           />
         ) : activeView === 'logbook' && currentUser && userStats ? (
           <LogbookView
@@ -255,6 +359,8 @@ export const App: React.FC = () => {
             routes={routes}
             onSelectRoute={(id) => navigateTo('route', id)}
             onCreateRoute={handleCreateRoute}
+            projectRouteIds={projectRouteIds}
+            onToggleProject={handleToggleProjectForRoute}
           />
         )}
       </main>

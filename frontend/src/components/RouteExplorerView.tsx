@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Layers, MapPin, Plus, Search, Star, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Layers, MapPin, Plus, Search, Star, X } from 'lucide-react';
 import type {
   Crag,
   CreateRouteInput,
@@ -20,6 +20,8 @@ interface RouteExplorerViewProps {
   routes: Route[];
   onSelectRoute: (routeId: string) => void;
   onCreateRoute: (input: CreateRouteInput) => Promise<Route>;
+  projectRouteIds?: Set<string>;
+  onToggleProject?: (route: Route) => Promise<void>;
 }
 
 const WALL_PRESETS: { value: WallPreset; label: string }[] = [
@@ -34,6 +36,8 @@ export const RouteExplorerView: React.FC<RouteExplorerViewProps> = ({
   routes,
   onSelectRoute,
   onCreateRoute,
+  projectRouteIds,
+  onToggleProject,
 }) => {
   const [filters, setFilters] = useState<RouteFilters>({
     cragId: 'all',
@@ -280,51 +284,72 @@ export const RouteExplorerView: React.FC<RouteExplorerViewProps> = ({
         </div>
       ) : (
         <div className="routes-grid" data-testid="routes-grid">
-          {filteredRoutes.map((route) => (
-            <button
-              key={route.id}
-              type="button"
-              className="route-sheet"
-              onClick={() => onSelectRoute(route.id)}
-              data-testid={`route-card-${route.id}`}
-            >
-              <div className="route-sheet-top">
-                <div>
-                  <h2 className="route-title">{route.name}</h2>
-                  <span className="route-crag">
-                    <MapPin size={13} />
-                    {route.cragName}
-                  </span>
-                </div>
-                <div className="grade-stamp">
-                  <span className="grade-pl">{route.gradePl}</span>
-                  <span className="grade-fr">{route.gradeFr}</span>
-                </div>
+          {filteredRoutes.map((route) => {
+            const isProject = projectRouteIds?.has(route.id) ?? false;
+            return (
+              <div key={route.id} className="route-sheet-wrap">
+                <button
+                  type="button"
+                  className="route-sheet"
+                  onClick={() => onSelectRoute(route.id)}
+                  data-testid={`route-card-${route.id}`}
+                >
+                  <div className="route-sheet-top">
+                    <div>
+                      <h2 className="route-title">{route.name}</h2>
+                      <span className="route-crag">
+                        <MapPin size={13} />
+                        {route.cragName}
+                      </span>
+                    </div>
+                    <div className="grade-stamp">
+                      <span className="grade-pl">{route.gradePl}</span>
+                      <span className="grade-fr">{route.gradeFr}</span>
+                    </div>
+                  </div>
+
+                  <p className="route-desc">{route.description}</p>
+
+                  <div className="route-meta-row">
+                    <span className={`tag-chip style-${route.style}`}>
+                      {ROUTE_STYLE_LABELS[route.style]}
+                    </span>
+                    <span>{route.rockType}</span>
+                    <span className="mono-metric">{route.lengthMeters} m</span>
+
+                    <span className="route-footer-stats">
+                      <span title="Średnia ocena" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Star size={12} fill="#C85A32" stroke="#C85A32" />
+                        {route.avgRating > 0 ? route.avgRating.toFixed(1) : '–'}
+                      </span>
+                      <span title="Liczba przejść">{route.ascentsCount} prz.</span>
+                      <span title="Opublikowane bety" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Layers size={12} />
+                        {route.betaCount}
+                      </span>
+                    </span>
+                  </div>
+                </button>
+
+                {onToggleProject && (
+                  <div className="route-sheet-actions">
+                    <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                      {isProject ? 'Na Twojej liście projektów' : 'Planujesz tę linię?'}
+                    </span>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isProject ? 'btn-pine' : 'btn-secondary'}`}
+                      onClick={() => void onToggleProject(route)}
+                      data-testid={`route-project-toggle-${route.id}`}
+                    >
+                      {isProject ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+                      <span>{isProject ? 'W projektach' : 'Dodaj do projektów'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
-
-              <p className="route-desc">{route.description}</p>
-
-              <div className="route-meta-row">
-                <span className={`tag-chip style-${route.style}`}>
-                  {ROUTE_STYLE_LABELS[route.style]}
-                </span>
-                <span>{route.rockType}</span>
-                <span className="mono-metric">{route.lengthMeters} m</span>
-
-                <span className="route-footer-stats">
-                  <span title="Średnia ocena" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                    <Star size={12} fill="#C85A32" stroke="#C85A32" />
-                    {route.avgRating > 0 ? route.avgRating.toFixed(1) : '–'}
-                  </span>
-                  <span title="Liczba przejść">{route.ascentsCount} prz.</span>
-                  <span title="Opublikowane bety" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                    <Layers size={12} />
-                    {route.betaCount}
-                  </span>
-                </span>
-              </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
 

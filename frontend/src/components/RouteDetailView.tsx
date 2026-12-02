@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
   CheckCircle2,
+  CloudSun,
   MapPin,
   MessageSquare,
   Plus,
@@ -13,14 +16,20 @@ import type {
   BetaGuide,
   BetaStep,
   Comment,
+  CragCondition,
   CreateAscentInput,
   CreateBetaInput,
   LimbType,
   Route,
+  UserProject,
 } from '../types';
 import {
+  CROWD_META,
+  FRICTION_META,
   HOLD_TYPES,
   LIMB_META,
+  PROJECT_STATUS_META,
+  ROCK_STATUS_META,
   ROUTE_STYLE_LABELS,
   formatApeIndex,
   formatPolishDate,
@@ -37,6 +46,10 @@ interface RouteDetailViewProps {
   onLoadComments: (betaId: string) => Promise<Comment[]>;
   onAddComment: (betaId: string, body: string) => Promise<Comment>;
   onLogAscent: (input: CreateAscentInput) => Promise<void>;
+  project?: UserProject | null;
+  onToggleProject?: (route: Route) => Promise<void>;
+  latestCondition?: CragCondition | null;
+  onOpenConditions?: () => void;
 }
 
 const SUGGESTED_TAGS = [
@@ -59,6 +72,10 @@ export const RouteDetailView: React.FC<RouteDetailViewProps> = ({
   onLoadComments,
   onAddComment,
   onLogAscent,
+  project = null,
+  onToggleProject,
+  latestCondition = null,
+  onOpenConditions,
 }) => {
   const [selectedBetaId, setSelectedBetaId] = useState<string | null>(betas[0]?.id ?? null);
   const [activeStepNumber, setActiveStepNumber] = useState<number | null>(
@@ -241,6 +258,21 @@ export const RouteDetailView: React.FC<RouteDetailViewProps> = ({
         </button>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {onToggleProject && (
+            <button
+              type="button"
+              className={`btn btn-sm ${project ? 'btn-secondary' : 'btn-secondary'}`}
+              onClick={() => void onToggleProject(route)}
+              data-testid="detail-project-toggle-btn"
+            >
+              {project ? <BookmarkCheck size={15} color="#2F5D50" /> : <Bookmark size={15} />}
+              <span>
+                {project
+                  ? `W projektach · ${PROJECT_STATUS_META[project.status].label}`
+                  : 'Dodaj do projektów'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-pine btn-sm"
@@ -286,6 +318,30 @@ export const RouteDetailView: React.FC<RouteDetailViewProps> = ({
           <p style={{ margin: 0, color: 'var(--ink-secondary)', maxWidth: '68ch' }}>
             {route.description}
           </p>
+
+          {latestCondition && (
+            <div className="detail-condition-badge" data-testid="route-detail-condition-badge">
+              <span className={`rock-status-pill tone-${latestCondition.rockStatus}`}>
+                <CloudSun size={13} />
+                <span>{ROCK_STATUS_META[latestCondition.rockStatus].label}</span>
+              </span>
+              <span>
+                Tarcie: <strong>{FRICTION_META[latestCondition.friction].label}</strong>
+              </span>
+              <span className="mono-metric">{latestCondition.temperatureC}°C</span>
+              <span>Tłok: {CROWD_META[latestCondition.crowdLevel].label}</span>
+              {onOpenConditions && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ padding: '0.15rem 0.45rem' }}
+                  onClick={onOpenConditions}
+                >
+                  Warunki w rejonie
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grade-stamp" style={{ padding: '0.45rem 0.75rem' }}>

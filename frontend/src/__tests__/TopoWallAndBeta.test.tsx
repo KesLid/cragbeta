@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createInitialDemoDataset } from '../api/demoSeed';
@@ -118,5 +119,60 @@ describe('TopoWall & RouteDetailView beta interaction', () => {
         ],
       }),
     );
+  });
+
+  it('steps through holds with Next/Prev buttons and animated Play/Pause interval', () => {
+    vi.useFakeTimers();
+    try {
+      const seed = createInitialDemoDataset();
+      const steps = seed.betas[0].steps.slice(0, 3);
+
+      const Harness: React.FC = () => {
+        const [active, setActive] = useState<number | null>(1);
+        return (
+          <TopoWall
+            routeName="Lewitacja na Żabim Koniu"
+            routeStyle="sport"
+            wallPreset="limestone_slab"
+            steps={steps}
+            activeStepNumber={active}
+            onSelectStep={setActive}
+            playbackIntervalMs={500}
+          />
+        );
+      };
+
+      render(<Harness />);
+      expect(screen.getByTestId('topo-step-progress')).toHaveTextContent('Ruch 1 / 3');
+
+      // Manual Next / Prev stepping
+      fireEvent.click(screen.getByTestId('topo-next-btn'));
+      expect(screen.getByTestId('topo-step-progress')).toHaveTextContent('Ruch 2 / 3');
+
+      fireEvent.click(screen.getByTestId('topo-prev-btn'));
+      expect(screen.getByTestId('topo-step-progress')).toHaveTextContent('Ruch 1 / 3');
+
+      // Animated playback advances on interval and stops cleanly at the last move
+      fireEvent.click(screen.getByTestId('topo-play-btn'));
+      expect(screen.getByTestId('topo-play-btn')).toHaveTextContent('Pauza');
+
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByTestId('topo-step-progress')).toHaveTextContent('Ruch 2 / 3');
+
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByTestId('topo-step-progress')).toHaveTextContent('Ruch 3 / 3');
+
+      // Next tick detects end of sequence and pauses automatically
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByTestId('topo-play-btn')).toHaveTextContent('Odtwórz betę');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Compass, Users } from 'lucide-react';
+import { BookOpen, CloudSun, Compass, Target, Users } from 'lucide-react';
 import type { AppView, User } from '../types';
 
 interface HeaderProps {
@@ -78,6 +78,22 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Compass size={16} />
             <span>Odkrywaj</span>
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'projects' ? 'active' : ''}`}
+            onClick={() => onNavigate('projects')}
+          >
+            <Target size={16} />
+            <span>Moje projekty</span>
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'conditions' ? 'active' : ''}`}
+            onClick={() => onNavigate('conditions')}
+          >
+            <CloudSun size={16} />
+            <span>Rejony i warunki</span>
           </button>
           <button
             type="button"

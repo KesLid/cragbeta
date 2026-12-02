@@ -3,13 +3,19 @@ import type {
   BetaGuide,
   Comment,
   Crag,
+  CragCondition,
   CreateAscentInput,
   CreateBetaInput,
+  CreateConditionInput,
+  CreateProjectInput,
   CreateRouteInput,
+  ProjectStatus,
   RegisterUserInput,
   Route,
   RouteFilters,
+  UpdateProjectInput,
   User,
+  UserProject,
   UserStats,
 } from '../types';
 import { isGradeInRange } from '../utils/grades';
@@ -221,6 +227,67 @@ export const apiClient = {
       return demoStore.getUserStats(userId);
     }
     return apiFetch<UserStats>(`/api/stats/user/${encodeURIComponent(userId)}`);
+  },
+
+  async getProjects(filters?: { userId?: string; status?: ProjectStatus }): Promise<UserProject[]> {
+    if (isLiveDemoMode()) {
+      return demoStore.getProjects(filters);
+    }
+    const params = new URLSearchParams();
+    if (filters?.userId) params.set('userId', filters.userId);
+    if (filters?.status) params.set('status', filters.status);
+    const qs = params.toString();
+    return apiFetch<UserProject[]>(`/api/projects${qs ? `?${qs}` : ''}`);
+  },
+
+  async createProject(input: CreateProjectInput): Promise<UserProject> {
+    if (isLiveDemoMode()) {
+      return demoStore.createProject(input);
+    }
+    return apiFetch<UserProject>('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  async updateProject(projectId: string, patch: UpdateProjectInput): Promise<UserProject> {
+    if (isLiveDemoMode()) {
+      return demoStore.updateProject(projectId, patch);
+    }
+    return apiFetch<UserProject>(`/api/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  async deleteProject(projectId: string): Promise<void> {
+    if (isLiveDemoMode()) {
+      demoStore.deleteProject(projectId);
+      return;
+    }
+    await apiFetch<void>(`/api/projects/${encodeURIComponent(projectId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getConditions(cragId?: string): Promise<CragCondition[]> {
+    if (isLiveDemoMode()) {
+      return demoStore.getConditions(cragId);
+    }
+    if (cragId) {
+      return apiFetch<CragCondition[]>(`/api/crags/${encodeURIComponent(cragId)}/conditions`);
+    }
+    return apiFetch<CragCondition[]>('/api/conditions');
+  },
+
+  async createCondition(cragId: string, input: CreateConditionInput): Promise<CragCondition> {
+    if (isLiveDemoMode()) {
+      return demoStore.createCondition(cragId, input);
+    }
+    return apiFetch<CragCondition>(`/api/crags/${encodeURIComponent(cragId)}/conditions`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
 
   async getCurrentUser(): Promise<User> {

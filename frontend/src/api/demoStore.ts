@@ -3,13 +3,20 @@ import type {
   BetaGuide,
   Comment,
   Crag,
+  CragCondition,
   CreateAscentInput,
   CreateBetaInput,
+  CreateConditionInput,
+  CreateProjectInput,
   CreateRouteInput,
+  ProjectPriority,
+  ProjectStatus,
   RegisterUserInput,
   Route,
   RouteFilters,
+  UpdateProjectInput,
   User,
+  UserProject,
   UserStats,
 } from '../types';
 import { buildUserStats, isGradeInRange } from '../utils/grades';
@@ -24,11 +31,17 @@ function safeReadStorage(): DemoDataset | null {
     if (typeof window === 'undefined' || !window.localStorage) return null;
     const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as DemoDataset;
+    const parsed = JSON.parse(raw) as Partial<DemoDataset>;
     if (!parsed || !Array.isArray(parsed.routes) || !Array.isArray(parsed.users)) {
       return null;
     }
-    return parsed;
+    const defaults = createInitialDemoDataset();
+    return {
+      ...defaults,
+      ...parsed,
+      projects: Array.isArray(parsed.projects) ? parsed.projects : defaults.projects,
+      conditions: Array.isArray(parsed.conditions) ? parsed.conditions : defaults.conditions,
+    };
   } catch {
     return null;
   }
@@ -383,6 +396,140 @@ export class DemoStore {
 
   getUserStats(userId: string): UserStats {
     return buildUserStats(userId, this.state.ascents, this.state.routes);
+  }
+
+  getProjects(filters?: { userId?: string; status?: ProjectStatus }): UserProject[] {
+    let list = [...this.state.projects];
+    if (filters?.userId) {
+      list = list.filter((p) => p.userId === filters.userId);
+    }
+    if (filters?.status) {
+      list = list.filter((p) => p.status === filters.status);
+    }
+    return list.sort(
+      (a, b) => a.priority - b.priority || b.updatedAt.localeCompare(a.updatedAt),
+    );
+  }
+
+  createProject(input: CreateProjectInput): UserProject {
+    const route = this.state.routes.find((r) => r.id === input.routeId);
+    if (!route) {
+      throw new Error('Nie znaleziono wskazanej drogi.');
+    }
+    const activeUser = this.getActiveUser();
+    const duplicate = this.state.projects.find(
+      (p) => p.userId === activeUser.id && p.routeId === route.id,
+    );
+    if (duplicate) {
+      throw new Error('Ta droga znajduje się już na Twojej liście projektów.');
+    }
+
+    const now = new Date().toISOString();
+    const project: UserProject = {
+      id: generateId('proj'),
+      userId: activeUser.id,
+      routeId: route.id,
+      routeName: route.name,
+      routeGradePl: route.gradePl,
+      routeGradeFr: route.gradeFr,
+      cragId: route.cragId,
+      cragName: route.cragName,
+      status: input.status ?? 'planned',
+      priority: (input.priority ?? 2) as ProjectPriority,
+      sessionsCount: Math.max(0, Math.round(input.sessionsCount ?? 0)),
+      highpointNote: (input.highpointNote ?? '').trim(),
+      targetDate: input.targetDate ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.state.projects = [project, ...this.state.projects];
+    this.persist();
+    return project;
+  }
+
+  updateProject(projectId: string, patch: UpdateProjectInput): UserProject {
+    const index = this.state.projects.findIndex((p) => p.id === projectId);
+    if (index === -1) {
+      throw new Error('Nie znaleziono wskazanego projektu.');
+    }
+    const existing = this.state.projects[index];
+    const activeUser = this.getActiveUser();
+    if (existing.userId !== activeUser.id) {
+      throw new Error('Możesz edytować wyłącznie własne projekty.');
+    }
+
+    const updated: UserProject = {
+      ...existing,
+      status: patch.status ?? existing.status,
+      priority: (patch.priority ?? existing.priority) as ProjectPriority,
+      sessionsCount:
+        patch.sessionsCount !== undefined
+          ? Math.max(0, Math.round(patch.sessionsCount))
+          : existing.sessionsCount,
+      highpointNote:
+        patch.highpointNote !== undefined
+          ? patch.highpointNote.trim()
+          : existing.highpointNote,
+      targetDate:
+        patch.targetDate !== undefined ? patch.targetDate : existing.targetDate,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.state.projects = this.state.projects.map((p, idx) =>
+      idx === index ? updated : p,
+    );
+    this.persist();
+    return updated;
+  }
+
+  deleteProject(projectId: string): void {
+    const target = this.state.projects.find((p) => p.id === projectId);
+    if (!target) return;
+    const activeUser = this.getActiveUser();
+    if (target.userId !== activeUser.id) {
+      throw new Error('Możesz usuwać wyłącznie własne projekty.');
+    }
+    this.state.projects = this.state.projects.filter((p) => p.id !== projectId);
+    this.persist();
+  }
+
+  getConditions(cragId?: string): CragCondition[] {
+    let list = [...this.state.conditions];
+    if (cragId) {
+      list = list.filter((c) => c.cragId === cragId);
+    }
+    return list.sort((a, b) => b.reportedAt.localeCompare(a.reportedAt));
+  }
+
+  createCondition(cragId: string, input: CreateConditionInput): CragCondition {
+    const crag = this.state.crags.find((c) => c.id === cragId);
+    if (!crag) {
+      throw new Error('Nie znaleziono wybranego rejonu wspinaczkowego.');
+    }
+    const temp = Math.round(input.temperatureC);
+    if (Number.isNaN(temp) || temp < -30 || temp > 50) {
+      throw new Error('Temperatura musi mieścić się w przedziale od -30°C do 50°C.');
+    }
+
+    const activeUser = this.getActiveUser();
+    const condition: CragCondition = {
+      id: generateId('cond'),
+      cragId: crag.id,
+      cragName: crag.name,
+      userId: activeUser.id,
+      userDisplayName: activeUser.displayName,
+      rockStatus: input.rockStatus,
+      friction: input.friction,
+      crowdLevel: input.crowdLevel,
+      temperatureC: temp,
+      notes: input.notes.trim(),
+      reportedAt: new Date().toISOString(),
+    };
+
+    this.state.conditions = [condition, ...this.state.conditions];
+    this.persist();
+    return condition;
   }
 }
 

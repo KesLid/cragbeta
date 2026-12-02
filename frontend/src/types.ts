@@ -182,4 +182,71 @@ export interface RouteFilters {
   maxGrade?: string;
 }
 
-export type AppView = 'explore' | 'route' | 'logbook' | 'community';
+export type AppView = 'explore' | 'route' | 'projects' | 'conditions' | 'logbook' | 'community';
+
+export type ProjectStatus = 'planned' | 'working' | 'close' | 'sent';
+
+export type ProjectPriority = 1 | 2 | 3;
+
+export interface UserProject {
+  id: string;
+  userId: string;
+  routeId: string;
+  routeName: string;
+  routeGradePl: string;
+  routeGradeFr: string;
+  cragId: string;
+  cragName: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  sessionsCount: number;
+  highpointNote: string;
+  targetDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProjectInput {
+  routeId: string;
+  status?: ProjectStatus;
+  priority?: ProjectPriority;
+  sessionsCount?: number;
+  highpointNote?: string;
+  targetDate?: string | null;
+}
+
+export interface UpdateProjectInput {
+  status?: ProjectStatus;
+  priority?: ProjectPriority;
+  sessionsCount?: number;
+  highpointNote?: string;
+  targetDate?: string | null;
+}
+
+export type RockStatus = 'dry' | 'damp' | 'wet' | 'icy';
+
+export type FrictionLevel = 'great' | 'good' | 'poor';
+
+export type CrowdLevel = 'quiet' | 'moderate' | 'busy';
+
+export interface CragCondition {
+  id: string;
+  cragId: string;
+  cragName: string;
+  userId: string;
+  userDisplayName: string;
+  rockStatus: RockStatus;
+  friction: FrictionLevel;
+  crowdLevel: CrowdLevel;
+  temperatureC: number;
+  notes: string;
+  reportedAt: string;
+}
+
+export interface CreateConditionInput {
+  rockStatus: RockStatus;
+  friction: FrictionLevel;
+  crowdLevel: CrowdLevel;
+  temperatureC: number;
+  notes: string;
+}

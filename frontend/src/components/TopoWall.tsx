@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type { BetaStep, LimbType, RouteStyle } from '../types';
 import { LIMB_META } from '../utils/grades';
 
@@ -12,6 +13,7 @@ interface TopoWallProps {
   composerMode?: boolean;
   onAddHold?: (holdX: number, holdY: number) => void;
   boltsCount?: number;
+  playbackIntervalMs?: number;
 }
 
 function getWallPalette(wallPreset: string): {
@@ -68,11 +70,84 @@ export const TopoWall: React.FC<TopoWallProps> = ({
   composerMode = false,
   onAddHold,
   boltsCount = 0,
+  playbackIntervalMs = 1400,
 }) => {
   const palette = getWallPalette(wallPreset);
-  const sortedSteps = [...steps].sort((a, b) => a.stepNumber - b.stepNumber);
-  const activeStep =
-    sortedSteps.find((s) => s.stepNumber === activeStepNumber) ?? sortedSteps[0] ?? null;
+  const sortedSteps = useMemo(
+    () => [...steps].sort((a, b) => a.stepNumber - b.stepNumber),
+    [steps],
+  );
+  const activeIndex = useMemo(() => {
+    if (sortedSteps.length === 0) return -1;
+    const idx = sortedSteps.findIndex((s) => s.stepNumber === activeStepNumber);
+    return idx >= 0 ? idx : 0;
+  }, [sortedSteps, activeStepNumber]);
+
+  const activeStep = activeIndex >= 0 ? sortedSteps[activeIndex] : null;
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
+
+  const onSelectStepRef = useRef(onSelectStep);
+  onSelectStepRef.current = onSelectStep;
+
+  // Pause playback whenever composer mode opens or steps list empties
+  useEffect(() => {
+    if (composerMode || sortedSteps.length <= 1) {
+      setIsPlaying(false);
+    }
+  }, [composerMode, sortedSteps.length]);
+
+  // Sequence playback timer with clean cleanup
+  useEffect(() => {
+    if (!isPlaying || composerMode || sortedSteps.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      const nextIdx = activeIndexRef.current + 1;
+      if (nextIdx >= sortedSteps.length) {
+        setIsPlaying(false);
+        return;
+      }
+      onSelectStepRef.current(sortedSteps[nextIdx].stepNumber);
+    }, playbackIntervalMs);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [isPlaying, composerMode, sortedSteps, playbackIntervalMs]);
+
+  const handleManualSelectStep = (stepNumber: number) => {
+    setIsPlaying(false);
+    onSelectStep(stepNumber);
+  };
+
+  const handlePrevStep = () => {
+    if (sortedSteps.length === 0) return;
+    setIsPlaying(false);
+    const prevIdx = Math.max(0, activeIndex - 1);
+    onSelectStep(sortedSteps[prevIdx].stepNumber);
+  };
+
+  const handleNextStep = () => {
+    if (sortedSteps.length === 0) return;
+    setIsPlaying(false);
+    const nextIdx = Math.min(sortedSteps.length - 1, activeIndex + 1);
+    onSelectStep(sortedSteps[nextIdx].stepNumber);
+  };
+
+  const handleTogglePlay = () => {
+    if (sortedSteps.length <= 1) return;
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    // Restart from step 1 if currently on the final move
+    if (activeIndex >= sortedSteps.length - 1) {
+      onSelectStep(sortedSteps[0].stepNumber);
+    }
+    setIsPlaying(true);
+  };
 
   const handleSvgClick = (event: React.MouseEvent<SVGSVGElement>) => {
     if (!composerMode || !onAddHold) return;
@@ -90,6 +165,13 @@ export const TopoWall: React.FC<TopoWallProps> = ({
   };
 
   const pathPoints = sortedSteps.map((s) => `${s.holdX},${s.holdY}`).join(' ');
+  const activeTrailPoints =
+    activeIndex > 0
+      ? sortedSteps
+          .slice(0, activeIndex + 1)
+          .map((s) => `${s.holdX},${s.holdY}`)
+          .join(' ')
+      : '';
 
   // Generate decorative bolt hangers for sport routes
   const visibleBolts =
@@ -169,7 +251,6 @@ export const TopoWall: React.FC<TopoWallProps> = ({
             </>
           ) : wallPreset === 'limestone_overhang' ? (
             <>
-              {/* Overhang roof lip shadow */}
               <polygon points="10,48 34,42 74,46 94,54 94,65 10,60" fill={palette.crack} opacity="0.42" />
               <path
                 d="M10 49 Q42 41 93 52"
@@ -196,13 +277,11 @@ export const TopoWall: React.FC<TopoWallProps> = ({
                 strokeWidth="0.7"
                 opacity="0.42"
               />
-              {/* Crashpad base */}
               <rect x="20" y="92" width="60" height="6" rx="1.5" fill="#2F5D50" opacity="0.88" />
               <line x1="50" y1="92" x2="50" y2="98" stroke="#1C1F22" strokeWidth="0.6" />
             </>
           ) : (
             <>
-              {/* Limestone slab contour lines */}
               <path
                 d="M12 24 Q45 19 88 26 M11 44 Q52 38 91 47 M10 66 Q48 61 92 69 M9 84 Q50 81 93 87"
                 fill="none"
@@ -231,7 +310,6 @@ export const TopoWall: React.FC<TopoWallProps> = ({
           {/* Sport route anchor & bolts */}
           {routeStyle === 'sport' && (
             <g opacity="0.72" pointerEvents="none">
-              {/* Top anchor */}
               <circle cx="50" cy="11" r="1.4" fill="none" stroke="#F6F3EC" strokeWidth="0.6" />
               <circle cx="53.5" cy="11" r="1.4" fill="none" stroke="#F6F3EC" strokeWidth="0.6" />
               {Array.from({ length: visibleBolts }).map((_, i) => {
@@ -268,9 +346,21 @@ export const TopoWall: React.FC<TopoWallProps> = ({
                 strokeDasharray="2.2 1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity="0.95"
+                opacity="0.7"
                 pointerEvents="none"
               />
+              {!composerMode && activeTrailPoints && (
+                <polyline
+                  points={activeTrailPoints}
+                  fill="none"
+                  stroke="#C85A32"
+                  strokeWidth="1.35"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.96"
+                  pointerEvents="none"
+                />
+              )}
             </>
           )}
 
@@ -290,12 +380,12 @@ export const TopoWall: React.FC<TopoWallProps> = ({
                 style={{ cursor: 'pointer' }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSelectStep(step.stepNumber);
+                  handleManualSelectStep(step.stepNumber);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onSelectStep(step.stepNumber);
+                    handleManualSelectStep(step.stepNumber);
                   }
                 }}
               >
@@ -344,6 +434,52 @@ export const TopoWall: React.FC<TopoWallProps> = ({
           </div>
         )}
       </div>
+
+      {/* Sequence Playback Controls */}
+      {!composerMode && sortedSteps.length > 0 && (
+        <div className="topo-playback-bar" data-testid="topo-playback-bar">
+          <div className="topo-playback-controls">
+            <button
+              type="button"
+              className={`btn btn-sm ${isPlaying ? 'btn-pine' : 'btn-primary'}`}
+              onClick={handleTogglePlay}
+              disabled={sortedSteps.length <= 1}
+              data-testid="topo-play-btn"
+            >
+              {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+              <span>{isPlaying ? 'Pauza' : 'Odtwórz betę'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handlePrevStep}
+              disabled={activeIndex <= 0}
+              data-testid="topo-prev-btn"
+              aria-label="Poprzedni ruch"
+            >
+              <ChevronLeft size={14} />
+              <span>Poprzedni</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleNextStep}
+              disabled={activeIndex >= sortedSteps.length - 1}
+              data-testid="topo-next-btn"
+              aria-label="Następny ruch"
+            >
+              <span>Następny</span>
+              <ChevronRight size={14} />
+            </button>
+          </div>
+
+          <span className="topo-step-progress mono-metric" data-testid="topo-step-progress">
+            Ruch {activeIndex + 1} / {sortedSteps.length}
+          </span>
+        </div>
+      )}
 
       {/* Selected Hold Callout */}
       <div className="topo-step-callout" data-testid="topo-step-callout">

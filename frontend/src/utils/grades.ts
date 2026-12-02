@@ -1,4 +1,15 @@
-import type { Ascent, AscentStyle, GradePyramidRow, Route, UserStats } from '../types';
+import type {
+  Ascent,
+  AscentStyle,
+  CrowdLevel,
+  FrictionLevel,
+  GradePyramidRow,
+  ProjectPriority,
+  ProjectStatus,
+  RockStatus,
+  Route,
+  UserStats,
+} from '../types';
 
 export interface GradeDefinition {
   pl: string;
@@ -106,6 +117,44 @@ export const HOLD_TYPES = [
   'odciąg',
   'rysa',
 ] as const;
+
+export const PROJECT_STATUS_META: Record<
+  ProjectStatus,
+  { label: string; tone: 'planned' | 'working' | 'close' | 'sent' }
+> = {
+  planned: { label: 'Do spróbowania', tone: 'planned' },
+  working: { label: 'W trakcie', tone: 'working' },
+  close: { label: 'Blisko', tone: 'close' },
+  sent: { label: 'Zrobione', tone: 'sent' },
+};
+
+export const PROJECT_PRIORITY_META: Record<ProjectPriority, { label: string }> = {
+  1: { label: 'Wysoki' },
+  2: { label: 'Średni' },
+  3: { label: 'Niski' },
+};
+
+export const ROCK_STATUS_META: Record<
+  RockStatus,
+  { label: string; tone: 'dry' | 'damp' | 'wet' | 'icy' }
+> = {
+  dry: { label: 'Sucho', tone: 'dry' },
+  damp: { label: 'Wilgotno', tone: 'damp' },
+  wet: { label: 'Mokro', tone: 'wet' },
+  icy: { label: 'Oblodzone', tone: 'icy' },
+};
+
+export const FRICTION_META: Record<FrictionLevel, { label: string }> = {
+  great: { label: 'Świetne' },
+  good: { label: 'Dobre' },
+  poor: { label: 'Słabe' },
+};
+
+export const CROWD_META: Record<CrowdLevel, { label: string }> = {
+  quiet: { label: 'Pusto' },
+  moderate: { label: 'Umiarkowanie' },
+  busy: { label: 'Tłoczno' },
+};
 
 export function buildUserStats(
   userId: string,
