@@ -1,7 +1,9 @@
+import crypto from 'crypto';
 import {
   Ascent,
   AscentFilters,
   BetaGuide,
+  ClimbingTrip,
   Comment,
   ConditionFilters,
   Crag,
@@ -12,10 +14,15 @@ import {
   CreateConditionInput,
   CreateProjectInput,
   CreateRouteInput,
+  CreateTripInput,
   CreateUserInput,
+  JoinTripResult,
+  LeaveTripResult,
   ProjectFilters,
   Route,
   RouteFilters,
+  TripFilters,
+  TripParticipant,
   UpdateProjectInput,
   User,
   UserProject,
@@ -31,6 +38,8 @@ import {
   SEED_CRAGS,
   SEED_PROJECTS,
   SEED_ROUTES,
+  SEED_TRIP_PARTICIPANTS,
+  SEED_TRIPS,
   SEED_USERS,
   SEED_VOTES,
   SeedAscentRecord,
@@ -39,6 +48,8 @@ import {
   SeedConditionRecord,
   SeedProjectRecord,
   SeedRouteRecord,
+  SeedTripParticipantRecord,
+  SeedTripRecord,
 } from './seedData';
 
 function toPublicUser(user: UserWithPassword): User {
@@ -58,6 +69,8 @@ export class MemoryRepository implements CragBetaRepository {
   private comments: Map<string, SeedCommentRecord>;
   private projects: Map<string, SeedProjectRecord>;
   private conditions: Map<string, SeedConditionRecord>;
+  private trips: Map<string, SeedTripRecord>;
+  private tripParticipants: Map<string, SeedTripParticipantRecord[]>;
 
   constructor(options?: { seed?: boolean }) {
     const shouldSeed = options?.seed ?? true;
@@ -70,6 +83,8 @@ export class MemoryRepository implements CragBetaRepository {
     this.comments = new Map();
     this.projects = new Map();
     this.conditions = new Map();
+    this.trips = new Map();
+    this.tripParticipants = new Map();
 
     if (shouldSeed) {
       this.loadSeedData();
@@ -110,6 +125,15 @@ export class MemoryRepository implements CragBetaRepository {
     }
     for (const condition of SEED_CONDITIONS) {
       this.conditions.set(condition.id, { ...condition });
+    }
+    for (const trip of SEED_TRIPS) {
+      this.trips.set(trip.id, { ...trip });
+      this.tripParticipants.set(trip.id, []);
+    }
+    for (const participant of SEED_TRIP_PARTICIPANTS) {
+      const list = this.tripParticipants.get(participant.tripId) ?? [];
+      list.push({ ...participant });
+      this.tripParticipants.set(participant.tripId, list);
     }
   }
 
@@ -207,6 +231,36 @@ export class MemoryRepository implements CragBetaRepository {
       ...record,
       cragName: crag?.name ?? 'Nieznany rejon',
       userDisplayName: author?.displayName ?? 'Wspinacz',
+    };
+  }
+
+  private hydrateTrip(record: SeedTripRecord, viewerUserId?: string): ClimbingTrip {
+    const crag = this.crags.get(record.cragId);
+    const host = this.users.get(record.hostUserId);
+    const rawParticipants = this.tripParticipants.get(record.id) ?? [];
+
+    const participants: TripParticipant[] = rawParticipants
+      .map((participant) => {
+        const user = this.users.get(participant.userId);
+        return {
+          ...participant,
+          userDisplayName: user?.displayName ?? 'Wspinacz',
+        };
+      })
+      .sort((a, b) => {
+        if (a.role !== b.role) {
+          return a.role === 'host' ? -1 : 1;
+        }
+        return a.joinedAt.localeCompare(b.joinedAt);
+      });
+
+    return {
+      ...record,
+      cragName: crag?.name ?? 'Nieznany rejon',
+      hostDisplayName: host?.displayName ?? 'Wspinacz',
+      spotsTaken: participants.length,
+      participants,
+      userJoined: viewerUserId ? participants.some((p) => p.userId === viewerUserId) : false,
     };
   }
 
@@ -489,5 +543,137 @@ export class MemoryRepository implements CragBetaRepository {
     };
     this.conditions.set(record.id, record);
     return this.hydrateCondition(record);
+  }
+
+  async listTrips(filters?: TripFilters, viewerUserId?: string): Promise<ClimbingTrip[]> {
+    return Array.from(this.trips.values())
+      .filter((trip) => {
+        if (filters?.cragId && trip.cragId !== filters.cragId) {
+          return false;
+        }
+        if (filters?.style && trip.style !== filters.style) {
+          return false;
+        }
+        if (filters?.status && trip.status !== filters.status) {
+          return false;
+        }
+        return true;
+      })
+      .map((record) => this.hydrateTrip(record, viewerUserId))
+      .sort((a, b) => {
+        const dateDiff = a.tripDate.localeCompare(b.tripDate);
+        return dateDiff !== 0 ? dateDiff : a.meetingTime.localeCompare(b.meetingTime);
+      });
+  }
+
+  async findTripById(id: string, viewerUserId?: string): Promise<ClimbingTrip | null> {
+    const record = this.trips.get(id);
+    return record ? this.hydrateTrip(record, viewerUserId) : null;
+  }
+
+  async createTrip(input: CreateTripInput): Promise<ClimbingTrip> {
+    const now = new Date().toISOString();
+    const record: SeedTripRecord = {
+      id: input.id,
+      cragId: input.cragId,
+      hostUserId: input.hostUserId,
+      title: input.title,
+      tripDate: input.tripDate,
+      meetingTime: input.meetingTime,
+      departureCity: input.departureCity,
+      spotsTotal: input.spotsTotal,
+      minGradePl: input.minGradePl,
+      maxGradePl: input.maxGradePl,
+      style: input.style,
+      gearNotes: input.gearNotes,
+      description: input.description,
+      status: 'open',
+      createdAt: now,
+    };
+
+    const hostParticipant: SeedTripParticipantRecord = {
+      id: `tp-${crypto.randomUUID()}`,
+      tripId: input.id,
+      userId: input.hostUserId,
+      role: 'host',
+      gearBringing: input.hostGearBringing,
+      joinedAt: now,
+    };
+
+    this.trips.set(record.id, record);
+    this.tripParticipants.set(record.id, [hostParticipant]);
+    return this.hydrateTrip(record, input.hostUserId);
+  }
+
+  async joinTrip(tripId: string, userId: string, gearBringing: string): Promise<JoinTripResult> {
+    const trip = this.trips.get(tripId);
+    if (!trip) {
+      return { outcome: 'not_found' };
+    }
+
+    const participants = this.tripParticipants.get(tripId) ?? [];
+    if (participants.some((participant) => participant.userId === userId)) {
+      return { outcome: 'already_joined' };
+    }
+
+    if (trip.status !== 'open' || participants.length >= trip.spotsTotal) {
+      return { outcome: 'not_open_or_full' };
+    }
+
+    participants.push({
+      id: `tp-${crypto.randomUUID()}`,
+      tripId,
+      userId,
+      role: 'climber',
+      gearBringing,
+      joinedAt: new Date().toISOString(),
+    });
+    this.tripParticipants.set(tripId, participants);
+
+    if (participants.length >= trip.spotsTotal) {
+      trip.status = 'full';
+    }
+
+    return {
+      outcome: 'ok',
+      trip: this.hydrateTrip(trip, userId),
+    };
+  }
+
+  async leaveTrip(tripId: string, userId: string): Promise<LeaveTripResult> {
+    const trip = this.trips.get(tripId);
+    if (!trip) {
+      return { outcome: 'not_found' };
+    }
+
+    if (trip.hostUserId === userId) {
+      return { outcome: 'host_cannot_leave' };
+    }
+
+    const participants = this.tripParticipants.get(tripId) ?? [];
+    const index = participants.findIndex((participant) => participant.userId === userId);
+    if (index === -1) {
+      return { outcome: 'not_participant' };
+    }
+
+    participants.splice(index, 1);
+    this.tripParticipants.set(tripId, participants);
+
+    if (trip.status === 'full' && participants.length < trip.spotsTotal) {
+      trip.status = 'open';
+    }
+
+    return {
+      outcome: 'ok',
+      trip: this.hydrateTrip(trip, userId),
+    };
+  }
+
+  async deleteTrip(id: string): Promise<boolean> {
+    const existed = this.trips.delete(id);
+    if (existed) {
+      this.tripParticipants.delete(id);
+    }
+    return existed;
   }
 }

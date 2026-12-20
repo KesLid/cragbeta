@@ -8,6 +8,9 @@ import {
   ProjectStatus,
   RockStatus,
   RouteStyle,
+  TripParticipantRole,
+  TripStatus,
+  TripStyle,
   UserWithPassword,
 } from '../types';
 
@@ -87,6 +90,33 @@ export interface SeedConditionRecord {
   temperatureC: number;
   notes: string;
   reportedAt: string;
+}
+
+export interface SeedTripRecord {
+  id: string;
+  cragId: string;
+  hostUserId: string;
+  title: string;
+  tripDate: string;
+  meetingTime: string;
+  departureCity: string;
+  spotsTotal: number;
+  minGradePl: string;
+  maxGradePl: string;
+  style: TripStyle;
+  gearNotes: string;
+  description: string;
+  status: TripStatus;
+  createdAt: string;
+}
+
+export interface SeedTripParticipantRecord {
+  id: string;
+  tripId: string;
+  userId: string;
+  role: TripParticipantRole;
+  gearBringing: string;
+  joinedAt: string;
 }
 
 // Bcrypt hash of demo seed password "cragbeta123" (matching database/seed.sql)
@@ -761,4 +791,90 @@ export const SEED_CONDITIONS: SeedConditionRecord[] = [
     notes: 'Po wczorajszej burzy piaskowiec wciąż nasiąknięty — prosimy wstrzymać się ze wspinaniem do przeschnięcia!',
     reportedAt: '2025-06-07T18:00:00.000Z',
   },
+];
+
+export const SEED_TRIPS: SeedTripRecord[] = [
+  {
+    id: 'trip-kobylanska-weekend',
+    cragId: 'crag-kobylanska',
+    hostUserId: 'user-kasia',
+    title: 'Poranny wspin sportowy w Kobylańskiej',
+    tripDate: '2025-07-12',
+    meetingTime: '07:30',
+    departureCity: 'Kraków',
+    spotsTotal: 4,
+    minGradePl: 'VI',
+    maxGradePl: 'VI.3',
+    style: 'sport',
+    gearNotes: 'Lina 70m, 14 ekspresów, kask i zestaw stanowiskowy.',
+    description:
+      'Wyruszamy wcześnie z Krakowa (Bronowice), żeby złapać cień i dobre tarcie na Filarze Pokutników oraz Płycie.',
+    status: 'open',
+    createdAt: '2025-06-08T11:00:00.000Z',
+  },
+  {
+    id: 'trip-ciezkowice-boulders',
+    cragId: 'crag-ciezkowice',
+    hostUserId: 'user-marta',
+    title: 'Piaskowcowa sesja boulderowa w Ciężkowicach',
+    tripDate: '2025-07-19',
+    meetingTime: '08:00',
+    departureCity: 'Tarnów / Kraków',
+    spotsTotal: 4,
+    minGradePl: 'VI.1',
+    maxGradePl: 'VI.4+',
+    style: 'boulder',
+    gearNotes: 'Crashpady (mamy już 3), szczotki, magnezja w płynie.',
+    description:
+      'Całodniowy wypad na piaskowcowe bloki w rezerwacie i okolicznych sektorach. Chętnie podrzucę 2 osoby z Tarnowa lub po trasie z Krakowa.',
+    status: 'open',
+    createdAt: '2025-06-08T12:30:00.000Z',
+  },
+  {
+    id: 'trip-sokoliki-trad',
+    cragId: 'crag-sokoliki',
+    hostUserId: 'user-piotr',
+    title: 'Granitowe rysy i kanty — weekend w Sokolikach',
+    tripDate: '2025-07-26',
+    meetingTime: '07:00',
+    departureCity: 'Wrocław',
+    spotsTotal: 3,
+    minGradePl: 'V+',
+    maxGradePl: 'VI.3+',
+    style: 'mixed',
+    gearNotes: 'Pełny set friendów 0.3–3, kości, lina połówkowa 60m, taśmy.',
+    description:
+      'Planujemy połączyć klasyki tradowe (Rysa Gorczyca) ze sportowymi kantami na Krzywej Turni. Wymagana umiejętność asekuracji dolnej.',
+    status: 'open',
+    createdAt: '2025-06-08T14:00:00.000Z',
+  },
+  {
+    id: 'trip-podlesice-sport',
+    cragId: 'crag-podlesice',
+    hostUserId: 'user-tomek',
+    title: 'Szybkie popołudniowe wstawki na Górze Zborów',
+    tripDate: '2025-07-15',
+    meetingTime: '15:30',
+    departureCity: 'Katowice',
+    spotsTotal: 2,
+    minGradePl: 'VI.2',
+    maxGradePl: 'VI.4+',
+    style: 'sport',
+    gearNotes: 'Lina 60m, 12 ekspresów, przyrząd półautomatyczny.',
+    description:
+      'Wyjazd po pracy z Katowic na 3–4 godziny wspinania pod projekty na Białej Damie i Płycie Słońca.',
+    status: 'full',
+    createdAt: '2025-06-08T15:15:00.000Z',
+  },
+];
+
+export const SEED_TRIP_PARTICIPANTS: SeedTripParticipantRecord[] = [
+  { id: 'tp-1', tripId: 'trip-kobylanska-weekend', userId: 'user-kasia', role: 'host', gearBringing: 'Lina 70m, 14 ekspresów', joinedAt: '2025-06-08T11:00:00.000Z' },
+  { id: 'tp-2', tripId: 'trip-kobylanska-weekend', userId: 'user-tomek', role: 'climber', gearBringing: '10 ekspresów, zestaw zjazdowy', joinedAt: '2025-06-08T12:15:00.000Z' },
+  { id: 'tp-3', tripId: 'trip-ciezkowice-boulders', userId: 'user-marta', role: 'host', gearBringing: '2 crashpady, szczotki', joinedAt: '2025-06-08T12:30:00.000Z' },
+  { id: 'tp-4', tripId: 'trip-ciezkowice-boulders', userId: 'user-kasia', role: 'climber', gearBringing: '1 crashpad, termos z kawą', joinedAt: '2025-06-08T13:10:00.000Z' },
+  { id: 'tp-5', tripId: 'trip-sokoliki-trad', userId: 'user-piotr', role: 'host', gearBringing: 'Set friendów 0.3–3, kości, lina połówkowa 60m', joinedAt: '2025-06-08T14:00:00.000Z' },
+  { id: 'tp-6', tripId: 'trip-sokoliki-trad', userId: 'user-tomek', role: 'climber', gearBringing: 'Taśmy 120cm, 8 ekspresów, kask', joinedAt: '2025-06-08T14:45:00.000Z' },
+  { id: 'tp-7', tripId: 'trip-podlesice-sport', userId: 'user-tomek', role: 'host', gearBringing: 'Lina 60m, 12 ekspresów', joinedAt: '2025-06-08T15:15:00.000Z' },
+  { id: 'tp-8', tripId: 'trip-podlesice-sport', userId: 'user-piotr', role: 'climber', gearBringing: 'Grigri, 8 ekspresów, lina zapasowa', joinedAt: '2025-06-08T16:00:00.000Z' },
 ];

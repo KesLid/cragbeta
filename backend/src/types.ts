@@ -14,6 +14,12 @@ export type FrictionLevel = 'great' | 'good' | 'poor';
 
 export type CrowdLevel = 'quiet' | 'moderate' | 'busy';
 
+export type TripStyle = 'sport' | 'boulder' | 'trad' | 'mixed';
+
+export type TripStatus = 'open' | 'full' | 'completed' | 'cancelled';
+
+export type TripParticipantRole = 'host' | 'climber';
+
 export interface User {
   id: string;
   username: string;
@@ -280,3 +286,71 @@ export interface CreateConditionInput {
   temperatureC: number;
   notes: string;
 }
+
+export interface TripParticipant {
+  id: string;
+  tripId: string;
+  userId: string;
+  userDisplayName: string;
+  role: TripParticipantRole;
+  gearBringing: string;
+  joinedAt: string;
+}
+
+export interface ClimbingTrip {
+  id: string;
+  cragId: string;
+  cragName: string;
+  hostUserId: string;
+  hostDisplayName: string;
+  title: string;
+  tripDate: string;
+  meetingTime: string;
+  departureCity: string;
+  spotsTotal: number;
+  spotsTaken: number;
+  minGradePl: string;
+  maxGradePl: string;
+  style: TripStyle;
+  gearNotes: string;
+  description: string;
+  status: TripStatus;
+  participants: TripParticipant[];
+  userJoined: boolean;
+  createdAt: string;
+}
+
+export interface TripFilters {
+  cragId?: string;
+  style?: TripStyle;
+  status?: TripStatus;
+}
+
+export interface CreateTripInput {
+  id: string;
+  cragId: string;
+  hostUserId: string;
+  title: string;
+  tripDate: string;
+  meetingTime: string;
+  departureCity: string;
+  spotsTotal: number;
+  minGradePl: string;
+  maxGradePl: string;
+  style: TripStyle;
+  gearNotes: string;
+  description: string;
+  hostGearBringing: string;
+}
+
+export type JoinTripResult =
+  | { outcome: 'ok'; trip: ClimbingTrip }
+  | { outcome: 'not_found' }
+  | { outcome: 'already_joined' }
+  | { outcome: 'not_open_or_full' };
+
+export type LeaveTripResult =
+  | { outcome: 'ok'; trip: ClimbingTrip }
+  | { outcome: 'not_found' }
+  | { outcome: 'host_cannot_leave' }
+  | { outcome: 'not_participant' };

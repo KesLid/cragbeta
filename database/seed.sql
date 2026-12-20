@@ -666,3 +666,90 @@ VALUES
     '2025-06-07T18:00:00Z'
   )
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO climbing_trips (
+  id, crag_id, host_user_id, title, trip_date, meeting_time, departure_city,
+  spots_total, min_grade_pl, max_grade_pl, style, gear_notes, description, status, created_at
+)
+VALUES
+  (
+    'trip-kobylanska-weekend',
+    'crag-kobylanska',
+    'user-kasia',
+    'Poranny wspin sportowy w Kobylańskiej',
+    '2025-07-12',
+    '07:30',
+    'Kraków',
+    4,
+    'VI',
+    'VI.3',
+    'sport',
+    'Lina 70m, 14 ekspresów, kask i zestaw stanowiskowy.',
+    'Wyruszamy wcześnie z Krakowa (Bronowice), żeby złapać cień i dobre tarcie na Filarze Pokutników oraz Płycie.',
+    'open',
+    '2025-06-08T11:00:00Z'
+  ),
+  (
+    'trip-ciezkowice-boulders',
+    'crag-ciezkowice',
+    'user-marta',
+    'Piaskowcowa sesja boulderowa w Ciężkowicach',
+    '2025-07-19',
+    '08:00',
+    'Tarnów / Kraków',
+    4,
+    'VI.1',
+    'VI.4+',
+    'boulder',
+    'Crashpady (mamy już 3), szczotki, magnezja w płynie.',
+    'Całodniowy wypad na piaskowcowe bloki w rezerwacie i okolicznych sektorach. Chętnie podrzucę 2 osoby z Tarnowa lub po trasie z Krakowa.',
+    'open',
+    '2025-06-08T12:30:00Z'
+  ),
+  (
+    'trip-sokoliki-trad',
+    'crag-sokoliki',
+    'user-piotr',
+    'Granitowe rysy i kanty — weekend w Sokolikach',
+    '2025-07-26',
+    '07:00',
+    'Wrocław',
+    3,
+    'V+',
+    'VI.3+',
+    'mixed',
+    'Pełny set friendów 0.3–3, kości, lina połówkowa 60m, taśmy.',
+    'Planujemy połączyć klasyki tradowe (Rysa Gorczyca) ze sportowymi kantami na Krzywej Turni. Wymagana umiejętność asekuracji dolnej.',
+    'open',
+    '2025-06-08T14:00:00Z'
+  ),
+  (
+    'trip-podlesice-sport',
+    'crag-podlesice',
+    'user-tomek',
+    'Szybkie popołudniowe wstawki na Górze Zborów',
+    '2025-07-15',
+    '15:30',
+    'Katowice',
+    2,
+    'VI.2',
+    'VI.4+',
+    'sport',
+    'Lina 60m, 12 ekspresów, przyrząd półautomatyczny.',
+    'Wyjazd po pracy z Katowic na 3–4 godziny wspinania pod projekty na Białej Damie i Płycie Słońca.',
+    'full',
+    '2025-06-08T15:15:00Z'
+  )
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO trip_participants (id, trip_id, user_id, role, gear_bringing, joined_at)
+VALUES
+  ('tp-1', 'trip-kobylanska-weekend', 'user-kasia', 'host', 'Lina 70m, 14 ekspresów', '2025-06-08T11:00:00Z'),
+  ('tp-2', 'trip-kobylanska-weekend', 'user-tomek', 'climber', '10 ekspresów, zestaw zjazdowy', '2025-06-08T12:15:00Z'),
+  ('tp-3', 'trip-ciezkowice-boulders', 'user-marta', 'host', '2 crashpady, szczotki', '2025-06-08T12:30:00Z'),
+  ('tp-4', 'trip-ciezkowice-boulders', 'user-kasia', 'climber', '1 crashpad, termos z kawą', '2025-06-08T13:10:00Z'),
+  ('tp-5', 'trip-sokoliki-trad', 'user-piotr', 'host', 'Set friendów 0.3–3, kości, lina połówkowa 60m', '2025-06-08T14:00:00Z'),
+  ('tp-6', 'trip-sokoliki-trad', 'user-tomek', 'climber', 'Taśmy 120cm, 8 ekspresów, kask', '2025-06-08T14:45:00Z'),
+  ('tp-7', 'trip-podlesice-sport', 'user-tomek', 'host', 'Lina 60m, 12 ekspresów', '2025-06-08T15:15:00Z'),
+  ('tp-8', 'trip-podlesice-sport', 'user-piotr', 'climber', 'Grigri, 8 ekspresów, lina zapasowa', '2025-06-08T16:00:00Z')
+ON CONFLICT (trip_id, user_id) DO NOTHING;

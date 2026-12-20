@@ -7,6 +7,8 @@ export const projectStatusEnum = z.enum(['planned', 'working', 'close', 'sent'])
 export const rockStatusEnum = z.enum(['dry', 'damp', 'wet', 'icy']);
 export const frictionLevelEnum = z.enum(['great', 'good', 'poor']);
 export const crowdLevelEnum = z.enum(['quiet', 'moderate', 'busy']);
+export const tripStyleEnum = z.enum(['sport', 'boulder', 'trad', 'mixed']);
+export const tripStatusEnum = z.enum(['open', 'full', 'completed', 'cancelled']);
 
 const projectPrioritySchema = z.coerce
   .number()
@@ -177,6 +179,51 @@ export const createConditionSchema = z.object({
   notes: z.string().trim().max(1000).optional().default(''),
 });
 
+export const tripQuerySchema = z.object({
+  cragId: z.string().trim().min(1).optional(),
+  style: tripStyleEnum.optional(),
+  status: tripStatusEnum.optional(),
+});
+
+export const createTripSchema = z.object({
+  cragId: z.string().trim().min(1, 'Wybierz rejon wspinaczkowy.'),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Tytuł wypadu musi mieć co najmniej 3 znaki.')
+    .max(140, 'Tytuł wypadu może mieć maksymalnie 140 znaków.'),
+  tripDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data wypadu musi mieć format YYYY-MM-DD.'),
+  meetingTime: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, 'Godzina spotkania musi mieć format HH:MM.')
+    .optional()
+    .default('08:00'),
+  departureCity: z
+    .string()
+    .trim()
+    .min(2, 'Podaj miasto wyjazdu.')
+    .max(80, 'Nazwa miasta wyjazdu jest zbyt długa.'),
+  spotsTotal: z.coerce
+    .number()
+    .int('Liczba miejsc musi być liczbą całkowitą.')
+    .min(2, 'Wypad musi mieć co najmniej 2 miejsca.')
+    .max(12, 'Wypad może mieć maksymalnie 12 miejsc.'),
+  minGradePl: z.string().trim().min(1).max(16).optional().default('V'),
+  maxGradePl: z.string().trim().min(1).max(16).optional().default('VI.3'),
+  style: tripStyleEnum,
+  gearNotes: z.string().trim().max(1000).optional().default(''),
+  description: z.string().trim().max(2000).optional().default(''),
+  hostGearBringing: z.string().trim().max(300).optional().default(''),
+});
+
+export const joinTripSchema = z.object({
+  gearBringing: z.string().trim().max(300).optional().default(''),
+});
+
 export type RegisterPayload = z.infer<typeof registerSchema>;
 export type LoginPayload = z.infer<typeof loginSchema>;
 export type CreateRoutePayload = z.infer<typeof createRouteSchema>;
@@ -186,3 +233,5 @@ export type CreateCommentPayload = z.infer<typeof createCommentSchema>;
 export type CreateProjectPayload = z.infer<typeof createProjectSchema>;
 export type UpdateProjectPayload = z.infer<typeof updateProjectSchema>;
 export type CreateConditionPayload = z.infer<typeof createConditionSchema>;
+export type CreateTripPayload = z.infer<typeof createTripSchema>;
+export type JoinTripPayload = z.infer<typeof joinTripSchema>;

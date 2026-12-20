@@ -11,6 +11,7 @@ import { createCragsRouter } from './routes/crags.routes';
 import { createProjectsRouter } from './routes/projects.routes';
 import { createRoutesRouter } from './routes/routes.routes';
 import { createStatsRouter } from './routes/stats.routes';
+import { createTripsRouter } from './routes/trips.routes';
 import { AscentService } from './services/ascent.service';
 import { AuthService } from './services/auth.service';
 import { BetaService } from './services/beta.service';
@@ -18,6 +19,7 @@ import { ConditionService } from './services/condition.service';
 import { ProjectService } from './services/project.service';
 import { RouteService } from './services/route.service';
 import { StatsService } from './services/stats.service';
+import { TripService } from './services/trip.service';
 
 export function createApp(repo: CragBetaRepository): Express {
   const app = express();
@@ -40,6 +42,7 @@ export function createApp(repo: CragBetaRepository): Express {
   const statsService = new StatsService(repo);
   const projectService = new ProjectService(repo);
   const conditionService = new ConditionService(repo);
+  const tripService = new TripService(repo);
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.status(200).json({
@@ -58,6 +61,7 @@ export function createApp(repo: CragBetaRepository): Express {
   app.use('/api/stats', createStatsRouter(statsService));
   app.use('/api/projects', createProjectsRouter(projectService));
   app.use('/api/conditions', createConditionsRouter(conditionService));
+  app.use('/api/trips', createTripsRouter(tripService));
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Nie znaleziono zasobu API.' });

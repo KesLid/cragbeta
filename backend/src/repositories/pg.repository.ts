@@ -6,6 +6,7 @@ import {
   AscentStyle,
   BetaGuide,
   BetaStep,
+  ClimbingTrip,
   Comment,
   ConditionFilters,
   Crag,
@@ -16,9 +17,12 @@ import {
   CreateConditionInput,
   CreateProjectInput,
   CreateRouteInput,
+  CreateTripInput,
   CreateUserInput,
   CrowdLevel,
   FrictionLevel,
+  JoinTripResult,
+  LeaveTripResult,
   Limb,
   ProjectFilters,
   ProjectPriority,
@@ -27,6 +31,11 @@ import {
   Route,
   RouteFilters,
   RouteStyle,
+  TripFilters,
+  TripParticipant,
+  TripParticipantRole,
+  TripStatus,
+  TripStyle,
   UpdateProjectInput,
   User,
   UserProject,
@@ -172,6 +181,36 @@ interface ConditionRow {
   reported_at: Date | string;
 }
 
+interface TripRow {
+  id: string;
+  crag_id: string;
+  crag_name: string;
+  host_user_id: string;
+  host_display_name: string;
+  title: string;
+  trip_date: Date | string;
+  meeting_time: string;
+  departure_city: string;
+  spots_total: number;
+  min_grade_pl: string;
+  max_grade_pl: string;
+  style: TripStyle;
+  gear_notes: string;
+  description: string;
+  status: TripStatus;
+  created_at: Date | string;
+}
+
+interface TripParticipantRow {
+  id: string;
+  trip_id: string;
+  user_id: string;
+  user_display_name: string;
+  role: TripParticipantRole;
+  gear_bringing: string;
+  joined_at: Date | string;
+}
+
 function mapUser(row: UserRow): User {
   return {
     id: row.id,
@@ -303,6 +342,47 @@ function mapCondition(row: ConditionRow): CragCondition {
   };
 }
 
+function mapTripParticipant(row: TripParticipantRow): TripParticipant {
+  return {
+    id: row.id,
+    tripId: row.trip_id,
+    userId: row.user_id,
+    userDisplayName: row.user_display_name,
+    role: row.role,
+    gearBringing: row.gear_bringing,
+    joinedAt: toIsoString(row.joined_at),
+  };
+}
+
+function mapTrip(
+  row: TripRow,
+  participants: TripParticipant[],
+  viewerUserId?: string
+): ClimbingTrip {
+  return {
+    id: row.id,
+    cragId: row.crag_id,
+    cragName: row.crag_name,
+    hostUserId: row.host_user_id,
+    hostDisplayName: row.host_display_name,
+    title: row.title,
+    tripDate: toDateOnlyString(row.trip_date),
+    meetingTime: row.meeting_time,
+    departureCity: row.departure_city,
+    spotsTotal: Number(row.spots_total),
+    spotsTaken: participants.length,
+    minGradePl: row.min_grade_pl,
+    maxGradePl: row.max_grade_pl,
+    style: row.style,
+    gearNotes: row.gear_notes,
+    description: row.description,
+    status: row.status,
+    participants,
+    userJoined: viewerUserId ? participants.some((p) => p.userId === viewerUserId) : false,
+    createdAt: toIsoString(row.created_at),
+  };
+}
+
 const ROUTE_SELECT_SQL = `
   SELECT
     r.id,
@@ -388,6 +468,43 @@ const CONDITION_SELECT_SQL = `
   FROM crag_conditions cc
   INNER JOIN crags c ON c.id = cc.crag_id
   INNER JOIN users u ON u.id = cc.user_id
+`;
+
+const TRIP_SELECT_SQL = `
+  SELECT
+    t.id,
+    t.crag_id,
+    c.name AS crag_name,
+    t.host_user_id,
+    u.display_name AS host_display_name,
+    t.title,
+    t.trip_date,
+    t.meeting_time,
+    t.departure_city,
+    t.spots_total,
+    t.min_grade_pl,
+    t.max_grade_pl,
+    t.style,
+    t.gear_notes,
+    t.description,
+    t.status,
+    t.created_at
+  FROM climbing_trips t
+  INNER JOIN crags c ON c.id = t.crag_id
+  INNER JOIN users u ON u.id = t.host_user_id
+`;
+
+const TRIP_PARTICIPANT_SELECT_SQL = `
+  SELECT
+    tp.id,
+    tp.trip_id,
+    tp.user_id,
+    u.display_name AS user_display_name,
+    tp.role,
+    tp.gear_bringing,
+    tp.joined_at
+  FROM trip_participants tp
+  INNER JOIN users u ON u.id = tp.user_id
 `;
 
 export class PgRepository implements CragBetaRepository {
@@ -960,5 +1077,239 @@ export class PgRepository implements CragBetaRepository {
       throw new Error('Failed to load newly created crag condition');
     }
     return mapCondition(result.rows[0]);
+  }
+
+  async listTrips(filters?: TripFilters, viewerUserId?: string): Promise<ClimbingTrip[]> {
+    const cragId = filters?.cragId ?? null;
+    const style = filters?.style ?? null;
+    const status = filters?.status ?? null;
+
+    const tripsResult = await this.pool.query<TripRow>(
+      `${TRIP_SELECT_SQL}
+       WHERE ($1::text IS NULL OR t.crag_id = $1)
+         AND ($2::text IS NULL OR t.style = $2)
+         AND ($3::text IS NULL OR t.status = $3)
+       ORDER BY t.trip_date ASC, t.meeting_time ASC`,
+      [cragId, style, status]
+    );
+
+    if (tripsResult.rows.length === 0) {
+      return [];
+    }
+
+    const tripIds = tripsResult.rows.map((row) => row.id);
+    const participantsResult = await this.pool.query<TripParticipantRow>(
+      `${TRIP_PARTICIPANT_SELECT_SQL}
+       WHERE tp.trip_id = ANY($1::text[])
+       ORDER BY CASE WHEN tp.role = 'host' THEN 0 ELSE 1 END, tp.joined_at ASC`,
+      [tripIds]
+    );
+
+    const participantsByTrip = new Map<string, TripParticipant[]>();
+    for (const row of participantsResult.rows) {
+      const list = participantsByTrip.get(row.trip_id) ?? [];
+      list.push(mapTripParticipant(row));
+      participantsByTrip.set(row.trip_id, list);
+    }
+
+    return tripsResult.rows.map((row) =>
+      mapTrip(row, participantsByTrip.get(row.id) ?? [], viewerUserId)
+    );
+  }
+
+  async findTripById(id: string, viewerUserId?: string): Promise<ClimbingTrip | null> {
+    const tripResult = await this.pool.query<TripRow>(
+      `${TRIP_SELECT_SQL}
+       WHERE t.id = $1`,
+      [id]
+    );
+    const row = tripResult.rows[0];
+    if (!row) {
+      return null;
+    }
+
+    const participantsResult = await this.pool.query<TripParticipantRow>(
+      `${TRIP_PARTICIPANT_SELECT_SQL}
+       WHERE tp.trip_id = $1
+       ORDER BY CASE WHEN tp.role = 'host' THEN 0 ELSE 1 END, tp.joined_at ASC`,
+      [id]
+    );
+
+    return mapTrip(row, participantsResult.rows.map(mapTripParticipant), viewerUserId);
+  }
+
+  async createTrip(input: CreateTripInput): Promise<ClimbingTrip> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      await client.query(
+        `INSERT INTO climbing_trips (
+           id, crag_id, host_user_id, title, trip_date, meeting_time, departure_city,
+           spots_total, min_grade_pl, max_grade_pl, style, gear_notes, description, status
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'open')`,
+        [
+          input.id,
+          input.cragId,
+          input.hostUserId,
+          input.title,
+          input.tripDate,
+          input.meetingTime,
+          input.departureCity,
+          input.spotsTotal,
+          input.minGradePl,
+          input.maxGradePl,
+          input.style,
+          input.gearNotes,
+          input.description,
+        ]
+      );
+
+      const hostParticipantId = `tp-${crypto.randomUUID()}`;
+      await client.query(
+        `INSERT INTO trip_participants (id, trip_id, user_id, role, gear_bringing)
+         VALUES ($1, $2, $3, 'host', $4)`,
+        [hostParticipantId, input.id, input.hostUserId, input.hostGearBringing]
+      );
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const created = await this.findTripById(input.id, input.hostUserId);
+    if (!created) {
+      throw new Error('Failed to load newly created climbing trip');
+    }
+    return created;
+  }
+
+  async joinTrip(tripId: string, userId: string, gearBringing: string): Promise<JoinTripResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const tripResult = await client.query<{ id: string; spots_total: number; status: TripStatus }>(
+        `SELECT id, spots_total, status FROM climbing_trips WHERE id = $1 FOR UPDATE`,
+        [tripId]
+      );
+      const tripRow = tripResult.rows[0];
+      if (!tripRow) {
+        await client.query('ROLLBACK');
+        return { outcome: 'not_found' };
+      }
+
+      const existingResult = await client.query(
+        `SELECT id FROM trip_participants WHERE trip_id = $1 AND user_id = $2`,
+        [tripId, userId]
+      );
+      if (existingResult.rows.length > 0) {
+        await client.query('ROLLBACK');
+        return { outcome: 'already_joined' };
+      }
+
+      const countResult = await client.query<{ taken: number }>(
+        `SELECT COUNT(*)::int AS taken FROM trip_participants WHERE trip_id = $1`,
+        [tripId]
+      );
+      const taken = Number(countResult.rows[0]?.taken ?? 0);
+
+      if (tripRow.status !== 'open' || taken >= Number(tripRow.spots_total)) {
+        await client.query('ROLLBACK');
+        return { outcome: 'not_open_or_full' };
+      }
+
+      const participantId = `tp-${crypto.randomUUID()}`;
+      await client.query(
+        `INSERT INTO trip_participants (id, trip_id, user_id, role, gear_bringing)
+         VALUES ($1, $2, $3, 'climber', $4)`,
+        [participantId, tripId, userId, gearBringing]
+      );
+
+      if (taken + 1 >= Number(tripRow.spots_total)) {
+        await client.query(`UPDATE climbing_trips SET status = 'full' WHERE id = $1`, [tripId]);
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const updated = await this.findTripById(tripId, userId);
+    if (!updated) {
+      return { outcome: 'not_found' };
+    }
+    return { outcome: 'ok', trip: updated };
+  }
+
+  async leaveTrip(tripId: string, userId: string): Promise<LeaveTripResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const tripResult = await client.query<{
+        id: string;
+        host_user_id: string;
+        spots_total: number;
+        status: TripStatus;
+      }>(
+        `SELECT id, host_user_id, spots_total, status FROM climbing_trips WHERE id = $1 FOR UPDATE`,
+        [tripId]
+      );
+      const tripRow = tripResult.rows[0];
+      if (!tripRow) {
+        await client.query('ROLLBACK');
+        return { outcome: 'not_found' };
+      }
+
+      if (tripRow.host_user_id === userId) {
+        await client.query('ROLLBACK');
+        return { outcome: 'host_cannot_leave' };
+      }
+
+      const deleted = await client.query(
+        `DELETE FROM trip_participants WHERE trip_id = $1 AND user_id = $2 RETURNING id`,
+        [tripId, userId]
+      );
+      if ((deleted.rowCount ?? 0) === 0) {
+        await client.query('ROLLBACK');
+        return { outcome: 'not_participant' };
+      }
+
+      const countResult = await client.query<{ taken: number }>(
+        `SELECT COUNT(*)::int AS taken FROM trip_participants WHERE trip_id = $1`,
+        [tripId]
+      );
+      const remaining = Number(countResult.rows[0]?.taken ?? 0);
+
+      if (tripRow.status === 'full' && remaining < Number(tripRow.spots_total)) {
+        await client.query(`UPDATE climbing_trips SET status = 'open' WHERE id = $1`, [tripId]);
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const updated = await this.findTripById(tripId, userId);
+    if (!updated) {
+      return { outcome: 'not_found' };
+    }
+    return { outcome: 'ok', trip: updated };
+  }
+
+  async deleteTrip(id: string): Promise<boolean> {
+    const result = await this.pool.query(`DELETE FROM climbing_trips WHERE id = $1`, [id]);
+    return (result.rowCount ?? 0) > 0;
   }
 }

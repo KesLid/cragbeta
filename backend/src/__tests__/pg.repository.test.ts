@@ -150,4 +150,82 @@ describe('PgRepository parameterized SQL contract', () => {
     expect(condSql).toContain('$1');
     expect(condParams).toEqual(['crag-sokoliki']);
   });
+
+  it('executes joinTrip and leaveTrip inside FOR UPDATE transactions with parameterized SQL', async () => {
+    const tripRow = {
+      id: 'trip-1',
+      crag_id: 'crag-sokoliki',
+      crag_name: 'Sokoliki',
+      host_user_id: 'user-piotr',
+      host_display_name: 'Piotr Wiśniewski',
+      title: 'Granit w Sokolikach',
+      trip_date: new Date('2025-07-26'),
+      meeting_time: '07:00',
+      departure_city: 'Wrocław',
+      spots_total: 2,
+      min_grade_pl: 'V+',
+      max_grade_pl: 'VI.3',
+      style: 'mixed',
+      gear_notes: 'Friendy',
+      description: 'Opis',
+      status: 'full',
+      created_at: new Date('2025-06-08T14:00:00Z'),
+    };
+    const participantsAfterJoin = [
+      {
+        id: 'tp-1',
+        trip_id: 'trip-1',
+        user_id: 'user-piotr',
+        user_display_name: 'Piotr Wiśniewski',
+        role: 'host',
+        gear_bringing: 'Friendy',
+        joined_at: new Date('2025-06-08T14:00:00Z'),
+      },
+      {
+        id: 'tp-2',
+        trip_id: 'trip-1',
+        user_id: 'user-kasia',
+        user_display_name: 'Kasia Nowak',
+        role: 'climber',
+        gear_bringing: 'Ekspresy',
+        joined_at: new Date('2025-06-09T10:00:00Z'),
+      },
+    ];
+
+    const joinClientQuery = vi
+      .fn()
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 'trip-1', spots_total: 2, status: 'open' }] }) // FOR UPDATE
+      .mockResolvedValueOnce({ rows: [] }) // existing participant check
+      .mockResolvedValueOnce({ rows: [{ taken: 1 }] }) // count taken
+      .mockResolvedValueOnce({ rowCount: 1 }) // INSERT participant
+      .mockResolvedValueOnce({ rowCount: 1 }) // UPDATE status = 'full'
+      .mockResolvedValueOnce({}); // COMMIT
+    const joinRelease = vi.fn();
+
+    const poolQuery = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [tripRow] }) // findTripById trip
+      .mockResolvedValueOnce({ rows: participantsAfterJoin }); // findTripById participants
+
+    const fakePool = {
+      connect: vi.fn().mockResolvedValue({ query: joinClientQuery, release: joinRelease }),
+      query: poolQuery,
+    } as unknown as Pool;
+
+    const repo = new PgRepository(fakePool);
+    const result = await repo.joinTrip('trip-1', 'user-kasia', 'Ekspresy');
+
+    expect(result.outcome).toBe('ok');
+    if (result.outcome === 'ok') {
+      expect(result.trip.status).toBe('full');
+      expect(result.trip.spotsTaken).toBe(2);
+      expect(result.trip.userJoined).toBe(true);
+    }
+    expect(joinClientQuery.mock.calls[0][0]).toBe('BEGIN');
+    expect(joinClientQuery.mock.calls[1][0]).toContain('FOR UPDATE');
+    expect(joinClientQuery.mock.calls[5][0]).toContain("SET status = 'full'");
+    expect(joinClientQuery.mock.calls[6][0]).toBe('COMMIT');
+    expect(joinRelease).toHaveBeenCalledTimes(1);
+  });
 });

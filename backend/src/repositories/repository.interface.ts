@@ -2,6 +2,7 @@ import {
   Ascent,
   AscentFilters,
   BetaGuide,
+  ClimbingTrip,
   Comment,
   ConditionFilters,
   Crag,
@@ -12,10 +13,14 @@ import {
   CreateConditionInput,
   CreateProjectInput,
   CreateRouteInput,
+  CreateTripInput,
   CreateUserInput,
+  JoinTripResult,
+  LeaveTripResult,
   ProjectFilters,
   Route,
   RouteFilters,
+  TripFilters,
   UpdateProjectInput,
   User,
   UserProject,
@@ -67,4 +72,12 @@ export interface CragBetaRepository {
   // Crag Conditions
   listConditions(filters?: ConditionFilters): Promise<CragCondition[]>;
   createCondition(input: CreateConditionInput): Promise<CragCondition>;
+
+  // Climbing Trips & Partner Finder
+  listTrips(filters?: TripFilters, viewerUserId?: string): Promise<ClimbingTrip[]>;
+  findTripById(id: string, viewerUserId?: string): Promise<ClimbingTrip | null>;
+  createTrip(input: CreateTripInput): Promise<ClimbingTrip>;
+  joinTrip(tripId: string, userId: string, gearBringing: string): Promise<JoinTripResult>;
+  leaveTrip(tripId: string, userId: string): Promise<LeaveTripResult>;
+  deleteTrip(id: string): Promise<boolean>;
 }
