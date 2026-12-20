@@ -1,10 +1,11 @@
 import React from 'react';
-import { BookOpen, CloudSun, Compass, Target, Users } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Calendar, CloudSun, Compass, Target, Users } from 'lucide-react';
 import type { AppView, User } from '../types';
 
 interface HeaderProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
+  onOpenGradeConverter?: () => void;
   currentUser: User | null;
   isDemoMode: boolean;
 }
@@ -20,6 +21,7 @@ function getInitials(name: string): string {
 export const Header: React.FC<HeaderProps> = ({
   activeView,
   onNavigate,
+  onOpenGradeConverter,
   currentUser,
   isDemoMode,
 }) => {
@@ -97,6 +99,14 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'trips' ? 'active' : ''}`}
+            onClick={() => onNavigate('trips')}
+          >
+            <Calendar size={16} />
+            <span>Wypady</span>
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'logbook' ? 'active' : ''}`}
             onClick={() => onNavigate('logbook')}
           >
@@ -114,6 +124,19 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         <div className="header-actions">
+          {onOpenGradeConverter && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onOpenGradeConverter}
+              title="Otwórz konwerter skal wspinaczkowych"
+              data-testid="open-grade-converter-btn"
+            >
+              <ArrowLeftRight size={14} />
+              <span>Skale</span>
+            </button>
+          )}
+
           <span
             className={`mode-pill ${isDemoMode ? 'demo' : 'api'}`}
             data-testid="connection-mode-pill"

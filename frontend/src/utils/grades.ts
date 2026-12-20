@@ -8,6 +8,8 @@ import type {
   ProjectStatus,
   RockStatus,
   Route,
+  TripStatus,
+  TripStyle,
   UserStats,
 } from '../types';
 
@@ -154,6 +156,23 @@ export const CROWD_META: Record<CrowdLevel, { label: string }> = {
   quiet: { label: 'Pusto' },
   moderate: { label: 'Umiarkowanie' },
   busy: { label: 'Tłoczno' },
+};
+
+export const TRIP_STYLE_META: Record<TripStyle, { label: string }> = {
+  sport: { label: 'Sport' },
+  boulder: { label: 'Boulder' },
+  trad: { label: 'Trad' },
+  mixed: { label: 'Mix' },
+};
+
+export const TRIP_STATUS_META: Record<
+  TripStatus,
+  { label: string; tone: 'open' | 'full' | 'completed' | 'cancelled' }
+> = {
+  open: { label: 'Otwarty', tone: 'open' },
+  full: { label: 'Komplet', tone: 'full' },
+  completed: { label: 'Zakończony', tone: 'completed' },
+  cancelled: { label: 'Odwołany', tone: 'cancelled' },
 };
 
 export function buildUserStats(

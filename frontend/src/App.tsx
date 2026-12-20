@@ -2,15 +2,18 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiClient, isLiveDemoMode } from './api/client';
 import { CommunityView } from './components/CommunityView';
 import { ConditionsView } from './components/ConditionsView';
+import { GradeConverterModal } from './components/GradeConverterModal';
 import { Header } from './components/Header';
 import { LogbookView } from './components/LogbookView';
 import { ProjectsView } from './components/ProjectsView';
 import { RouteDetailView } from './components/RouteDetailView';
 import { RouteExplorerView } from './components/RouteExplorerView';
+import { TripsView } from './components/TripsView';
 import type {
   AppView,
   Ascent,
   BetaGuide,
+  ClimbingTrip,
   Comment,
   Crag,
   CragCondition,
@@ -19,6 +22,7 @@ import type {
   CreateConditionInput,
   CreateProjectInput,
   CreateRouteInput,
+  CreateTripInput,
   RegisterUserInput,
   Route,
   UpdateProjectInput,
@@ -35,6 +39,7 @@ function parseHashRoute(): { view: AppView; routeId: string | null } {
   }
   if (raw === 'projects') return { view: 'projects', routeId: null };
   if (raw === 'conditions') return { view: 'conditions', routeId: null };
+  if (raw === 'trips') return { view: 'trips', routeId: null };
   if (raw === 'logbook') return { view: 'logbook', routeId: null };
   if (raw === 'community') return { view: 'community', routeId: null };
   return { view: 'explore', routeId: null };
@@ -46,12 +51,14 @@ export const App: React.FC = () => {
 
   const [activeView, setActiveView] = useState<AppView>(initialHash.view);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(initialHash.routeId);
+  const [gradeConverterOpen, setGradeConverterOpen] = useState(false);
 
   const [crags, setCrags] = useState<Crag[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [ascents, setAscents] = useState<Ascent[]>([]);
   const [projects, setProjects] = useState<UserProject[]>([]);
   const [conditions, setConditions] = useState<CragCondition[]>([]);
+  const [trips, setTrips] = useState<ClimbingTrip[]>([]);
   const [allBetas, setAllBetas] = useState<BetaGuide[]>([]);
   const [routeBetas, setRouteBetas] = useState<BetaGuide[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -72,12 +79,13 @@ export const App: React.FC = () => {
   }, [toast]);
 
   const loadWorkspaceData = useCallback(async (focusRouteId?: string | null) => {
-    const [cragList, routeList, ascentList, conditionList, demoUsers, activeUser] =
+    const [cragList, routeList, ascentList, conditionList, tripList, demoUsers, activeUser] =
       await Promise.all([
         apiClient.getCrags(),
         apiClient.getRoutes(),
         apiClient.getAscents(),
         apiClient.getConditions(),
+        apiClient.getTrips(),
         apiClient.getDemoUsers(),
         apiClient.getCurrentUser(),
       ]);
@@ -91,6 +99,7 @@ export const App: React.FC = () => {
     setRoutes(routeList);
     setAscents(ascentList);
     setConditions(conditionList);
+    setTrips(tripList);
     setUsers(demoUsers);
     setCurrentUser(activeUser);
     setUserStats(stats);
@@ -215,6 +224,36 @@ export const App: React.FC = () => {
     return created;
   };
 
+  const handleCreateTrip = async (input: CreateTripInput): Promise<ClimbingTrip> => {
+    const created = await apiClient.createTrip(input);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Opublikowano wypad „${created.title}”.`);
+    return created;
+  };
+
+  const handleJoinTrip = async (
+    tripId: string,
+    gearBringing: string,
+  ): Promise<ClimbingTrip> => {
+    const updated = await apiClient.joinTrip(tripId, gearBringing);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Dołączono do wypadu „${updated.title}”.`);
+    return updated;
+  };
+
+  const handleLeaveTrip = async (tripId: string): Promise<ClimbingTrip> => {
+    const updated = await apiClient.leaveTrip(tripId);
+    await loadWorkspaceData(selectedRouteId);
+    notify(`Wypisano się z wypadu „${updated.title}”.`);
+    return updated;
+  };
+
+  const handleDeleteTrip = async (tripId: string): Promise<void> => {
+    await apiClient.deleteTrip(tripId);
+    await loadWorkspaceData(selectedRouteId);
+    notify('Usunięto wypad z tablicy wyjazdów.');
+  };
+
   const handleCreateBeta = async (
     routeId: string,
     input: CreateBetaInput,
@@ -289,6 +328,7 @@ export const App: React.FC = () => {
       <Header
         activeView={activeView}
         onNavigate={(view) => navigateTo(view)}
+        onOpenGradeConverter={() => setGradeConverterOpen(true)}
         currentUser={currentUser}
         isDemoMode={demoMode}
       />
@@ -329,6 +369,16 @@ export const App: React.FC = () => {
             conditions={conditions}
             onCreateCondition={handleCreateCondition}
             onExploreCragRoutes={() => navigateTo('explore')}
+          />
+        ) : activeView === 'trips' && currentUser ? (
+          <TripsView
+            currentUser={currentUser}
+            crags={crags}
+            trips={trips}
+            onCreateTrip={handleCreateTrip}
+            onJoinTrip={handleJoinTrip}
+            onLeaveTrip={handleLeaveTrip}
+            onDeleteTrip={handleDeleteTrip}
           />
         ) : activeView === 'logbook' && currentUser && userStats ? (
           <LogbookView
@@ -375,6 +425,10 @@ export const App: React.FC = () => {
           </span>
         </div>
       </footer>
+
+      {gradeConverterOpen && (
+        <GradeConverterModal onClose={() => setGradeConverterOpen(false)} />
+      )}
 
       {toast && (
         <div className="toast-banner" role="status" aria-live="polite">

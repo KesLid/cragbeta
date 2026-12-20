@@ -1,6 +1,7 @@
 import type {
   Ascent,
   BetaGuide,
+  ClimbingTrip,
   Comment,
   Crag,
   CragCondition,
@@ -9,10 +10,13 @@ import type {
   CreateConditionInput,
   CreateProjectInput,
   CreateRouteInput,
+  CreateTripInput,
   ProjectStatus,
   RegisterUserInput,
   Route,
   RouteFilters,
+  TripStatus,
+  TripStyle,
   UpdateProjectInput,
   User,
   UserProject,
@@ -287,6 +291,61 @@ export const apiClient = {
     return apiFetch<CragCondition>(`/api/crags/${encodeURIComponent(cragId)}/conditions`, {
       method: 'POST',
       body: JSON.stringify(input),
+    });
+  },
+
+  async getTrips(filters?: {
+    cragId?: string;
+    style?: TripStyle | 'all';
+    status?: TripStatus | 'all';
+  }): Promise<ClimbingTrip[]> {
+    if (isLiveDemoMode()) {
+      return demoStore.getTrips(filters);
+    }
+    const params = new URLSearchParams();
+    if (filters?.cragId && filters.cragId !== 'all') params.set('cragId', filters.cragId);
+    if (filters?.style && filters.style !== 'all') params.set('style', filters.style);
+    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
+    const qs = params.toString();
+    return apiFetch<ClimbingTrip[]>(`/api/trips${qs ? `?${qs}` : ''}`);
+  },
+
+  async createTrip(input: CreateTripInput): Promise<ClimbingTrip> {
+    if (isLiveDemoMode()) {
+      return demoStore.createTrip(input);
+    }
+    return apiFetch<ClimbingTrip>('/api/trips', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  async joinTrip(tripId: string, gearBringing = ''): Promise<ClimbingTrip> {
+    if (isLiveDemoMode()) {
+      return demoStore.joinTrip(tripId, gearBringing);
+    }
+    return apiFetch<ClimbingTrip>(`/api/trips/${encodeURIComponent(tripId)}/join`, {
+      method: 'POST',
+      body: JSON.stringify({ gearBringing }),
+    });
+  },
+
+  async leaveTrip(tripId: string): Promise<ClimbingTrip> {
+    if (isLiveDemoMode()) {
+      return demoStore.leaveTrip(tripId);
+    }
+    return apiFetch<ClimbingTrip>(`/api/trips/${encodeURIComponent(tripId)}/leave`, {
+      method: 'POST',
+    });
+  },
+
+  async deleteTrip(tripId: string): Promise<void> {
+    if (isLiveDemoMode()) {
+      demoStore.deleteTrip(tripId);
+      return;
+    }
+    await apiFetch<void>(`/api/trips/${encodeURIComponent(tripId)}`, {
+      method: 'DELETE',
     });
   },
 

@@ -1,6 +1,7 @@
 import type {
   Ascent,
   BetaGuide,
+  ClimbingTrip,
   Comment,
   Crag,
   CragCondition,
@@ -19,6 +20,7 @@ export interface DemoDataset {
   votes: Record<string, string[]>; // betaId -> userId[]
   projects: UserProject[];
   conditions: CragCondition[];
+  trips: ClimbingTrip[];
   activeUserId: string;
 }
 
@@ -1265,6 +1267,173 @@ export function createInitialDemoDataset(): DemoDataset {
     },
   ];
 
+  const trips: ClimbingTrip[] = [
+    {
+      id: 'trip-kobylanska-1',
+      cragId: 'crag-kobylanska',
+      cragName: 'Dolina Kobylańska',
+      hostUserId: 'user-kasia',
+      hostDisplayName: 'Kasia Kowalska',
+      title: 'Poranny sport na Żabim Koniu i Dzwonie',
+      tripDate: '2025-06-14',
+      meetingTime: '07:30',
+      departureCity: 'Kraków (Bronowice)',
+      spotsTotal: 4,
+      spotsTaken: 2,
+      minGradePl: 'VI.1',
+      maxGradePl: 'VI.3+',
+      style: 'sport',
+      gearNotes: 'Lina min. 60 m, 12 ekspresów, kask mile widziany.',
+      description:
+        'Wczesny wyjazd przed tłumami — rozgrzewka na Filarze Dzwonu, potem próby na Lewitacji. Mam wolne 2 miejsca w aucie.',
+      status: 'open',
+      participants: [
+        {
+          id: 'tp-1',
+          tripId: 'trip-kobylanska-1',
+          userId: 'user-kasia',
+          userDisplayName: 'Kasia Kowalska',
+          role: 'host',
+          gearBringing: 'lina 70 m, 14 ekspresów',
+          joinedAt: '2025-05-20T09:00:00.000Z',
+        },
+        {
+          id: 'tp-2',
+          tripId: 'trip-kobylanska-1',
+          userId: 'user-piotr',
+          userDisplayName: 'Piotr Wiśniewski',
+          role: 'climber',
+          gearBringing: 'gri-gri, 10 ekspresów',
+          joinedAt: '2025-05-20T14:15:00.000Z',
+        },
+      ],
+      createdAt: '2025-05-20T09:00:00.000Z',
+    },
+    {
+      id: 'trip-ciezkowice-1',
+      cragId: 'crag-ciezkowice',
+      cragName: 'Ciężkowice',
+      hostUserId: 'user-maja',
+      hostDisplayName: 'Maja Nowak',
+      title: 'Piaskowcowa sesja boulderowa w Skamieniałym Mieście',
+      tripDate: '2025-06-15',
+      meetingTime: '08:00',
+      departureCity: 'Tarnów / Kraków',
+      spotsTotal: 4,
+      spotsTaken: 2,
+      minGradePl: 'VI.1',
+      maxGradePl: 'VI.5',
+      style: 'boulder',
+      gearNotes: 'Crashpady (minimum 3 na ekipę), szczotki z włosia naturalnego, ręcznik na buty.',
+      description:
+        'Celujemy w suche okno pogodowe: rozgrzewka na Tarciu o Zmierzchu i sesja ze spotterami pod Rantem Czarownicy.',
+      status: 'open',
+      participants: [
+        {
+          id: 'tp-3',
+          tripId: 'trip-ciezkowice-1',
+          userId: 'user-maja',
+          userDisplayName: 'Maja Nowak',
+          role: 'host',
+          gearBringing: '2 crashpady, szczotka na kiju',
+          joinedAt: '2025-05-20T11:30:00.000Z',
+        },
+        {
+          id: 'tp-4',
+          tripId: 'trip-ciezkowice-1',
+          userId: 'user-kasia',
+          userDisplayName: 'Kasia Kowalska',
+          role: 'climber',
+          gearBringing: 'crashpad duży, magnezja w kulce',
+          joinedAt: '2025-05-20T17:00:00.000Z',
+        },
+      ],
+      createdAt: '2025-05-20T11:30:00.000Z',
+    },
+    {
+      id: 'trip-sokoliki-1',
+      cragId: 'crag-sokoliki',
+      cragName: 'Sokoliki',
+      hostUserId: 'user-tomek',
+      hostDisplayName: 'Tomek Zieliński',
+      title: 'Weekend trad & sport na Sukiennicach i Krzywej Turni',
+      tripDate: '2025-06-21',
+      meetingTime: '07:00',
+      departureCity: 'Wrocław (Bielany)',
+      spotsTotal: 3,
+      spotsTaken: 2,
+      minGradePl: 'VI',
+      maxGradePl: 'VI.3+',
+      style: 'mixed',
+      gearNotes: 'Zestaw camów #0.3–#3, kości, taśmy 60/120 cm, lina 60 m.',
+      description:
+        'Szukamy jednej osoby do trójki na granitowe rysy i zacięcia. Spokojne tempo, dzielimy się sprzętem do własnej asekuracji.',
+      status: 'open',
+      participants: [
+        {
+          id: 'tp-5',
+          tripId: 'trip-sokoliki-1',
+          userId: 'user-tomek',
+          userDisplayName: 'Tomek Zieliński',
+          role: 'host',
+          gearBringing: 'podwójny set camów, kości, lina 60 m',
+          joinedAt: '2025-05-21T08:00:00.000Z',
+        },
+        {
+          id: 'tp-6',
+          tripId: 'trip-sokoliki-1',
+          userId: 'user-piotr',
+          userDisplayName: 'Piotr Wiśniewski',
+          role: 'climber',
+          gearBringing: '12 ekspresów, taśmy górskie',
+          joinedAt: '2025-05-21T09:10:00.000Z',
+        },
+      ],
+      createdAt: '2025-05-21T08:00:00.000Z',
+    },
+    {
+      id: 'trip-podlesice-1',
+      cragId: 'crag-podlesice',
+      cragName: 'Podlesice',
+      hostUserId: 'user-piotr',
+      hostDisplayName: 'Piotr Wiśniewski',
+      title: 'Projektowanie przewieszeń na Górze Zborów',
+      tripDate: '2025-06-22',
+      meetingTime: '08:30',
+      departureCity: 'Katowice (Dolina 3 Stawów)',
+      spotsTotal: 2,
+      spotsTaken: 2,
+      minGradePl: 'VI.2+',
+      maxGradePl: 'VI.4+',
+      style: 'sport',
+      gearNotes: 'Lina 70 m, wędka na patenty, 14 ekspresów.',
+      description:
+        'Szybki zespół dwójkowy na Cień Wielkiego Okapu i Direttę Kołoczka.',
+      status: 'full',
+      participants: [
+        {
+          id: 'tp-7',
+          tripId: 'trip-podlesice-1',
+          userId: 'user-piotr',
+          userDisplayName: 'Piotr Wiśniewski',
+          role: 'host',
+          gearBringing: 'lina 70 m, 14 ekspresów',
+          joinedAt: '2025-05-19T19:00:00.000Z',
+        },
+        {
+          id: 'tp-8',
+          tripId: 'trip-podlesice-1',
+          userId: 'user-tomek',
+          userDisplayName: 'Tomek Zieliński',
+          role: 'climber',
+          gearBringing: 'kij do wpinania, zapasowe karabinki',
+          joinedAt: '2025-05-19T20:20:00.000Z',
+        },
+      ],
+      createdAt: '2025-05-19T19:00:00.000Z',
+    },
+  ];
+
   return {
     users,
     crags,
@@ -1275,6 +1444,7 @@ export function createInitialDemoDataset(): DemoDataset {
     votes,
     projects,
     conditions,
+    trips,
     activeUserId: 'user-kasia',
   };
 }

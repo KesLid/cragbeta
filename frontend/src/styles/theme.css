@@ -1473,6 +1473,255 @@ a:focus-visible {
   margin-top: 0.65rem;
 }
 
+/* Climbing Trips & Partner Finder */
+.trips-filter-bar {
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-rule);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+
+.trips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 1rem;
+}
+
+.trip-card {
+  background: var(--bg-sheet);
+  border: 1px solid var(--border-rule);
+  border-bottom: 2px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 1.05rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.trip-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.trip-status-pill.tone-open {
+  background: var(--accent-pine-soft);
+  color: var(--accent-pine);
+}
+
+.trip-status-pill.tone-full {
+  background: var(--accent-terracotta-soft);
+  color: var(--accent-terracotta-hover);
+}
+
+.trip-status-pill.tone-completed,
+.trip-status-pill.tone-cancelled {
+  background: var(--bg-recessed);
+  color: var(--ink-secondary);
+}
+
+.trip-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.9rem;
+  font-size: 0.81rem;
+  color: var(--ink-secondary);
+}
+
+.trip-meta-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.trip-spots-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-recessed);
+  overflow: hidden;
+}
+
+.trip-spots-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-pine);
+  transition: width 180ms ease;
+}
+
+.trip-spots-fill.full {
+  background: var(--accent-terracotta);
+}
+
+.trip-gear-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-rule);
+}
+
+.participants-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.participant-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-rule);
+  font-size: 0.82rem;
+}
+
+.trip-action-footer {
+  margin-top: auto;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--border-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.trip-join-inline {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.trip-join-inline .input {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* Grade Converter Modal */
+.modal-sheet-wide {
+  max-width: 680px;
+}
+
+.converter-controls {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.converter-readout-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.converter-tile {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-rule);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.converter-tile.active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #fffdf9;
+}
+
+.converter-tile-label {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.converter-tile.active .converter-tile-label {
+  color: #d8d1c3;
+}
+
+.converter-tile-val {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+}
+
+.converter-level-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-recessed);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+}
+
+.converter-table-wrap {
+  max-height: 250px;
+  overflow-y: auto;
+  border: 1px solid var(--border-rule);
+  border-radius: var(--radius-sm);
+}
+
+.converter-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.converter-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-recessed);
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.74rem;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.converter-table td {
+  padding: 0.42rem 0.6rem;
+  border-bottom: 1px solid var(--border-rule);
+}
+
+.converter-table tbody tr {
+  cursor: pointer;
+}
+
+.converter-table tbody tr:hover {
+  background: var(--bg-canvas);
+}
+
+.converter-table tbody tr.selected {
+  background: var(--accent-terracotta-soft);
+}
+
+@media (max-width: 720px) {
+  .trips-filter-bar,
+  .trips-grid,
+  .converter-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .converter-readout-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .app-footer-inner {
   max-width: 1240px;
   margin: 0 auto;

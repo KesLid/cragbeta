@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Trash2 } from 'lucide-react';
 import type {
   Ascent,
   AscentStyle,
@@ -8,6 +8,12 @@ import type {
   User,
   UserStats,
 } from '../types';
+import {
+  buildExportFilename,
+  formatAscentsAsCsv,
+  formatAscentsAsJson,
+  triggerFileDownload,
+} from '../utils/exportLogbook';
 import {
   ASCENT_STYLE_LABELS,
   KURTYKA_GRADES,
@@ -84,6 +90,18 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
     }
   };
 
+  const handleExportCsv = () => {
+    const csv = formatAscentsAsCsv(ascents);
+    const filename = buildExportFilename(currentUser.username, 'csv');
+    triggerFileDownload(filename, csv, 'text/csv;charset=utf-8;');
+  };
+
+  const handleExportJson = () => {
+    const json = formatAscentsAsJson(ascents, currentUser);
+    const filename = buildExportFilename(currentUser.username, 'json');
+    triggerFileDownload(filename, json, 'application/json;charset=utf-8;');
+  };
+
   return (
     <section aria-label="Dziennik przejść i piramida">
       <div className="editorial-strip" style={{ marginBottom: '1.25rem' }}>
@@ -94,6 +112,31 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
             skałach. Parametry profilu: {currentUser.heightCm} cm · ape{' '}
             {formatApeIndex(currentUser.apeIndexCm)} · domowy rejon: {currentUser.homeCrag}.
           </p>
+        </div>
+
+        <div className="editorial-aside">
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleExportCsv}
+              disabled={ascents.length === 0}
+              data-testid="export-logbook-csv-btn"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Eksportuj CSV</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleExportJson}
+              disabled={ascents.length === 0}
+              data-testid="export-logbook-json-btn"
+            >
+              <Download size={14} />
+              <span>Eksportuj JSON</span>
+            </button>
+          </div>
         </div>
       </div>
 

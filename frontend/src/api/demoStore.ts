@@ -1,6 +1,7 @@
 import type {
   Ascent,
   BetaGuide,
+  ClimbingTrip,
   Comment,
   Crag,
   CragCondition,
@@ -9,11 +10,15 @@ import type {
   CreateConditionInput,
   CreateProjectInput,
   CreateRouteInput,
+  CreateTripInput,
   ProjectPriority,
   ProjectStatus,
   RegisterUserInput,
   Route,
   RouteFilters,
+  TripParticipant,
+  TripStatus,
+  TripStyle,
   UpdateProjectInput,
   User,
   UserProject,
@@ -41,6 +46,7 @@ function safeReadStorage(): DemoDataset | null {
       ...parsed,
       projects: Array.isArray(parsed.projects) ? parsed.projects : defaults.projects,
       conditions: Array.isArray(parsed.conditions) ? parsed.conditions : defaults.conditions,
+      trips: Array.isArray(parsed.trips) ? parsed.trips : defaults.trips,
     };
   } catch {
     return null;
@@ -530,6 +536,178 @@ export class DemoStore {
     this.state.conditions = [condition, ...this.state.conditions];
     this.persist();
     return condition;
+  }
+
+  private hydrateTrip(trip: ClimbingTrip, activeUserId: string): ClimbingTrip {
+    const participants = [...trip.participants];
+    return {
+      ...trip,
+      participants,
+      spotsTaken: participants.length,
+      userJoined: participants.some((p) => p.userId === activeUserId),
+    };
+  }
+
+  getTrips(filters?: {
+    cragId?: string;
+    style?: TripStyle | 'all';
+    status?: TripStatus | 'all';
+  }): ClimbingTrip[] {
+    const activeUserId = this.getActiveUser().id;
+    let list = this.state.trips.map((t) => this.hydrateTrip(t, activeUserId));
+    if (filters?.cragId && filters.cragId !== 'all') {
+      list = list.filter((t) => t.cragId === filters.cragId);
+    }
+    if (filters?.style && filters.style !== 'all') {
+      list = list.filter((t) => t.style === filters.style);
+    }
+    if (filters?.status && filters.status !== 'all') {
+      list = list.filter((t) => t.status === filters.status);
+    }
+    return list.sort((a, b) => a.tripDate.localeCompare(b.tripDate));
+  }
+
+  createTrip(input: CreateTripInput): ClimbingTrip {
+    const crag = this.state.crags.find((c) => c.id === input.cragId);
+    if (!crag) {
+      throw new Error('Wybierz poprawny rejon wspinaczkowy.');
+    }
+    if (!input.title.trim()) {
+      throw new Error('Podaj tytuł wypadu.');
+    }
+    if (!input.departureCity.trim()) {
+      throw new Error('Podaj miasto wyjazdu.');
+    }
+    const spotsTotal = Math.round(input.spotsTotal);
+    if (Number.isNaN(spotsTotal) || spotsTotal < 2 || spotsTotal > 12) {
+      throw new Error('Liczba miejsc musi wynosić od 2 do 12.');
+    }
+
+    const activeUser = this.getActiveUser();
+    const now = new Date().toISOString();
+    const tripId = generateId('trip');
+
+    const hostParticipant: TripParticipant = {
+      id: generateId('tp'),
+      tripId,
+      userId: activeUser.id,
+      userDisplayName: activeUser.displayName,
+      role: 'host',
+      gearBringing: (input.hostGearBringing ?? input.gearNotes ?? '').trim(),
+      joinedAt: now,
+    };
+
+    const newTrip: ClimbingTrip = {
+      id: tripId,
+      cragId: crag.id,
+      cragName: crag.name,
+      hostUserId: activeUser.id,
+      hostDisplayName: activeUser.displayName,
+      title: input.title.trim(),
+      tripDate: input.tripDate || new Date().toISOString().slice(0, 10),
+      meetingTime: (input.meetingTime || '08:00').trim(),
+      departureCity: input.departureCity.trim(),
+      spotsTotal,
+      spotsTaken: 1,
+      minGradePl: input.minGradePl || 'V',
+      maxGradePl: input.maxGradePl || 'VI.3',
+      style: input.style,
+      gearNotes: input.gearNotes.trim(),
+      description: input.description.trim(),
+      status: 'open',
+      participants: [hostParticipant],
+      userJoined: true,
+      createdAt: now,
+    };
+
+    this.state.trips = [newTrip, ...this.state.trips];
+    this.persist();
+    return this.hydrateTrip(newTrip, activeUser.id);
+  }
+
+  joinTrip(tripId: string, gearBringing = ''): ClimbingTrip {
+    const index = this.state.trips.findIndex((t) => t.id === tripId);
+    if (index === -1) {
+      throw new Error('Nie znaleziono wskazanego wypadu.');
+    }
+    const trip = this.state.trips[index];
+    const activeUser = this.getActiveUser();
+
+    if (trip.participants.some((p) => p.userId === activeUser.id)) {
+      throw new Error('Jesteś już zapisany/a na ten wypad.');
+    }
+    if (trip.status !== 'open' || trip.participants.length >= trip.spotsTotal) {
+      throw new Error('Brak wolnych miejsc lub wypad nie jest już otwarty.');
+    }
+
+    const participant: TripParticipant = {
+      id: generateId('tp'),
+      tripId: trip.id,
+      userId: activeUser.id,
+      userDisplayName: activeUser.displayName,
+      role: 'climber',
+      gearBringing: gearBringing.trim(),
+      joinedAt: new Date().toISOString(),
+    };
+
+    const nextParticipants = [...trip.participants, participant];
+    const nextStatus: TripStatus =
+      nextParticipants.length >= trip.spotsTotal ? 'full' : trip.status;
+
+    const updated: ClimbingTrip = {
+      ...trip,
+      participants: nextParticipants,
+      spotsTaken: nextParticipants.length,
+      status: nextStatus,
+    };
+
+    this.state.trips = this.state.trips.map((t, idx) => (idx === index ? updated : t));
+    this.persist();
+    return this.hydrateTrip(updated, activeUser.id);
+  }
+
+  leaveTrip(tripId: string): ClimbingTrip {
+    const index = this.state.trips.findIndex((t) => t.id === tripId);
+    if (index === -1) {
+      throw new Error('Nie znaleziono wskazanego wypadu.');
+    }
+    const trip = this.state.trips[index];
+    const activeUser = this.getActiveUser();
+
+    if (trip.hostUserId === activeUser.id) {
+      throw new Error('Organizator nie może wypisać się z własnego wypadu — możesz go usunąć.');
+    }
+    if (!trip.participants.some((p) => p.userId === activeUser.id)) {
+      throw new Error('Nie jesteś uczestnikiem tego wypadu.');
+    }
+
+    const nextParticipants = trip.participants.filter((p) => p.userId !== activeUser.id);
+    const nextStatus: TripStatus =
+      trip.status === 'full' && nextParticipants.length < trip.spotsTotal
+        ? 'open'
+        : trip.status;
+
+    const updated: ClimbingTrip = {
+      ...trip,
+      participants: nextParticipants,
+      spotsTaken: nextParticipants.length,
+      status: nextStatus,
+    };
+
+    this.state.trips = this.state.trips.map((t, idx) => (idx === index ? updated : t));
+    this.persist();
+    return this.hydrateTrip(updated, activeUser.id);
+  }
+
+  deleteTrip(tripId: string): void {
+    const target = this.state.trips.find((t) => t.id === tripId);
+    if (!target) return;
+    const activeUser = this.getActiveUser();
+    if (target.hostUserId !== activeUser.id) {
+      throw new Error('Wyłącznie organizator może usunąć ten wypad.');
+    }
+    this.state.trips = this.state.trips.filter((t) => t.id !== tripId);
+    this.persist();
   }
 }
 
