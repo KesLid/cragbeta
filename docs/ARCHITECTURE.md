@@ -34,13 +34,13 @@ flowchart TD
 
 ## 2. Model bazy danych (PostgreSQL ERD)
 
-Schemat relacyjny (`database/schema.sql`, rozwijany także poprzez migracje w `database/migrations/`, m.in. `002_projects_and_conditions.sql`) jest znormalizowany i wymusza integralność danych na poziomie bazy poprzez:
+Schemat relacyjny (`database/schema.sql`, rozwijany także poprzez migracje w `database/migrations/`: `002_projects_and_conditions.sql`, `003_trips_and_participants.sql`) jest znormalizowany i wymusza integralność danych na poziomie bazy poprzez:
 
 - klucze główne (`UUID` / `TEXT`),
 - klucze obce z kaskadowym usuwaniem (`ON DELETE CASCADE`),
-- ograniczenia `CHECK` dla ocen (`rating BETWEEN 1 AND 5`), znormalizowanych współrzędnych chwytów (`hold_x`, `hold_y` w przedziale `0..100`), typów dróg (`sport`, `boulder`, `trad`), stylów przejść (`OS`, `Flash`, `RP`, `PP`, `TR`), kończyn (`LH`, `RH`, `LF`, `RF`, `BODY`), statusów i priorytetów projektów (`planned`/`working`/`close`/`sent`, `priority BETWEEN 1 AND 3`, `sessions_count >= 0`) oraz raportów warunków w skałach (`rock_status`, `friction`, `crowd_level`, `temperature_c BETWEEN -30 AND 50`),
-- ograniczenia unikalności `UNIQUE (beta_id, user_id)` w tabeli `beta_votes` oraz `UNIQUE (user_id, route_id)` w tabeli `user_projects`,
-- indeksy na najczęściej filtrowanych kolumnach (`routes.crag_id`, `routes.style`, `ascents.user_id`, `ascents.route_id`, `beta_guides.route_id`, `beta_steps.beta_id`, `comments.beta_id`, `user_projects.user_id`, `crag_conditions(crag_id, reported_at DESC)`).
+- ograniczenia `CHECK` dla ocen (`rating BETWEEN 1 AND 5`), znormalizowanych współrzędnych chwytów (`hold_x`, `hold_y` w przedziale `0..100`), typów dróg (`sport`, `boulder`, `trad`), stylów przejść (`OS`, `Flash`, `RP`, `PP`, `TR`), kończyn (`LH`, `RH`, `LF`, `RF`, `BODY`), statusów i priorytetów projektów (`planned`/`working`/`close`/`sent`, `priority BETWEEN 1 AND 3`, `sessions_count >= 0`), raportów warunków w skałach (`rock_status`, `friction`, `crowd_level`, `temperature_c BETWEEN -30 AND 50`) oraz wypadów w skały (`spots_total BETWEEN 2 AND 12`, `style IN ('sport','boulder','trad','mixed')`, `status IN ('open','full','completed','cancelled')`, `role IN ('host','climber')`),
+- ograniczenia unikalności `UNIQUE (beta_id, user_id)` w tabeli `beta_votes`, `UNIQUE (user_id, route_id)` w tabeli `user_projects` oraz `UNIQUE (trip_id, user_id)` w tabeli `trip_participants`,
+- indeksy na najczęściej filtrowanych kolumnach (`routes.crag_id`, `routes.style`, `ascents.user_id`, `ascents.route_id`, `beta_guides.route_id`, `beta_steps.beta_id`, `comments.beta_id`, `user_projects.user_id`, `crag_conditions(crag_id, reported_at DESC)`, `idx_climbing_trips_crag_date`, `idx_climbing_trips_status_date`, `idx_trip_participants_trip_id`).
 
 ```mermaid
 erDiagram
@@ -51,9 +51,12 @@ erDiagram
     users ||--o{ comments : "komentuje"
     users ||--o{ user_projects : "sledzi projekty"
     users ||--o{ crag_conditions : "zglasza warunki"
+    users ||--o{ climbing_trips : "organizuje (host_user_id)"
+    users ||--o{ trip_participants : "bierze udzial"
 
     crags ||--o{ routes : "zawiera"
     crags ||--o{ crag_conditions : "posiada raporty"
+    crags ||--o{ climbing_trips : "cel wypadu"
 
     routes ||--o{ ascents : "posiada przejscia"
     routes ||--o{ beta_guides : "posiada bety"
@@ -62,6 +65,8 @@ erDiagram
     beta_guides ||--o{ beta_steps : "sklada sie z krokow"
     beta_guides ||--o{ beta_votes : "otrzymuje glosy"
     beta_guides ||--o{ comments : "posiada komentarze"
+
+    climbing_trips ||--o{ trip_participants : "posiada uczestnikow"
 
     users {
         text id PK
@@ -174,6 +179,33 @@ erDiagram
         text notes
         timestamptz reported_at
     }
+
+    climbing_trips {
+        text id PK
+        text crag_id FK
+        text host_user_id FK
+        text title
+        date trip_date
+        text meeting_time
+        text departure_city
+        int spots_total "2..12"
+        text min_grade_pl
+        text max_grade_pl
+        text style "sport | boulder | trad | mixed"
+        text gear_notes
+        text description
+        text status "open | full | completed | cancelled"
+        timestamptz created_at
+    }
+
+    trip_participants {
+        text id PK
+        text trip_id FK
+        text user_id FK
+        text role "host | climber"
+        text gear_bringing
+        timestamptz joined_at
+    }
 ```
 
 ### Kontrakt słowników domenowych (Frontend ↔ Backend ↔ DB)
@@ -191,6 +223,10 @@ erDiagram
 | `CragCondition.friction` | `great`, `good`, `poor` | Poziom tarcia (*Świetne*, *Dobre*, *Słabe*) |
 | `CragCondition.crowdLevel` | `quiet`, `moderate`, `busy` | Ruch w rejonie (*Pusto*, *Umiarkowanie*, *Tłoczno*) |
 | `CragCondition.temperatureC` | `-30` – `50` | Temperatura powietrza w °C |
+| `TripStyle` (`ClimbingTrip.style`) | `sport`, `boulder`, `trad`, `mixed` | Charakter wypadu (*Sport*, *Boulder*, *Trad*, *Mix*) |
+| `TripStatus` (`ClimbingTrip.status`) | `open`, `full`, `completed`, `cancelled` | Status wypadu (*Otwarty*, *Komplet*, *Zakończony*, *Odwołany*) |
+| `TripParticipantRole` (`TripParticipant.role`) | `host`, `climber` | Rola uczestnika w wypadzie (`host` organizator, `climber` uczestnik) |
+| `ClimbingTrip.spotsTotal` | `2` – `12` | Łączny limit miejsc na wypadzie (wliczając organizatora) |
 
 ---
 
@@ -224,6 +260,11 @@ Wszystkie endpointy backendu udostępniane są pod prefiksem `/api` w formacie J
 | `GET` | `/api/conditions` | Publiczny | Query: `cragId?` | Lista raportów warunków w skałach (`CragCondition[]`, od najnowszych) |
 | `GET` | `/api/crags/:cragId/conditions` | Publiczny | Param: `cragId` | Raporty warunków dla wskazanego rejonu (`CragCondition[]`, od najnowszych) lub `404` |
 | `POST` | `/api/crags/:cragId/conditions` | Bearer JWT | Param: `cragId`, Body: `{ rockStatus, friction, crowdLevel, temperatureC, notes? }` | Zgłoszenie aktualnych warunków w rejonie (`201`), `400` dla błędnych wartości, `404` dla nieistniejącego rejonu |
+| `GET` | `/api/trips` | Publiczny / opcjonalny JWT | Query: `cragId?`, `style?`, `status?` | Lista wypadów w skały (`ClimbingTrip[]` z listą uczestników, `spotsTaken` i opcjonalną flagą `userJoined`) |
+| `POST` | `/api/trips` | Bearer JWT | `{ cragId, title, tripDate, meetingTime?, departureCity, spotsTotal, minGradePl?, maxGradePl?, style, gearNotes?, description? }` | Utworzenie wypadu wraz z automatycznym dodaniem organizatora jako `'host'` w transakcji PG (`201 ClimbingTrip`) |
+| `POST` | `/api/trips/:id/join` | Bearer JWT | Param: `id`, Body: `{ gearBringing? }` | Dołączenie do wypadu (`200 ClimbingTrip`), `409 Conflict` przy duplikacie lub braku miejsc / statusie ≠ `'open'`, auto-zmiana `'open'` → `'full'` |
+| `POST` | `/api/trips/:id/leave` | Bearer JWT | Param: `id` | Wypisanie się z wypadu (`200 ClimbingTrip`), `400` gdy organizator próbuje opuścić własny wypad, `404` gdy nie jest uczestnikiem, auto-ponowne otwarcie `'full'` → `'open'` |
+| `DELETE` | `/api/trips/:id` | Bearer JWT (organizator) | Param: `id` | Usunięcie wypadu (`204`), `403` dla osób niebędących organizatorem, `404` dla nieistniejącego wypadu |
 
 ---
 
@@ -260,6 +301,14 @@ Wszystkie endpointy backendu udostępniane są pod prefiksem `/api` w formacie J
   - Komponent `TopoWall.tsx` rozszerzono o sterowanie odtwarzaniem sekwencji (`▶ Odtwórz betę` / `⏸ Pauza`, `← Poprzedni`, `Następny →`, wskaźnik `Ruch X / N`) zarządzane czystym cyklem życia timerów Reacta (automatyczne czyszczenie interwału przy pauzie, kliknięciu ręcznym lub odmontowaniu komponentu).
 - **Konsekwencje:** Istniejące bazy można migrować bez utraty danych, a odtwarzanie sekwencji ruchów na ścianie działa deterministycznie i bez wycieków timerów (co weryfikują testy jednostkowe i komponentowe).
 
+### ADR-06: Transakcyjne zarządzanie wypadami (`open` ↔ `full`), migracja `003` oraz kliencki Konwerter Wycen i eksport Dziennika
+- **Kontekst:** Moduł *Wypady w skały / Szukam Partnera* (v1.2) wymaga atomowego tworzenia wypadu wraz z wpisem organizatora w `trip_participants` oraz spójnego pilnowania limitu miejsc (`spots_total`) przy dołączaniu i wypisywaniu się. Z kolei narzędzia wspierające (konwerter skal wycen oraz eksport dziennika) powinny działać natychmiastowo również w statycznym Trybie Live Demo bez rundek do serwera.
+- **Decyzja:**
+  - Zastosowano idempotentną migrację `database/migrations/003_trips_and_participants.sql` (oraz aktualizację `database/schema.sql`) z `UNIQUE (trip_id, user_id)` i kaskadowym usuwaniem `ON DELETE CASCADE`.
+  - Operacje `createTrip`, `joinTrip` i `leaveTrip` w `PgRepository` wykonywane są w transakcjach PostgreSQL (`BEGIN`/`COMMIT`/`ROLLBACK`): utworzenie wypadu od razu dodaje organizatora z rolą `'host'`, zapełnienie ostatniego wolnego miejsca automatycznie przełącza status `'open'` → `'full'` (a próba dołączenia ponad limit zwraca `409 Conflict`), natomiast wypisanie uczestnika z pełnego wypadu automatycznie przywraca status `'full'` → `'open'` (z blokadą `400` dla organizatora opuszczającego własny wypad).
+  - **Konwerter Wycen Wspinaczkowych** (`frontend/src/utils/gradeConverter.ts`, `GradeConverterModal.tsx`) oraz **Eksport Dziennika Przejść** (`frontend/src/utils/exportLogbook.ts`) zrealizowano jako czyste moduły klienckie: konwerter mapuje dwukierunkowo skale Kurtyki (PL), Francuską, UIAA, YDS i Fontainebleau, a eksport CSV dokleja znacznik **UTF-8 BOM (`\uFEFF`)** i poprawnie escapuje cudzysłowy/przecinki/nowe linie, aby polskie znaki otwierały się bez błędów w Microsoft Excel.
+- **Konsekwencje:** Stan miejsc i uczestników na wypadach pozostaje spójny zarówno w PostgreSQL, jak i w `DemoStore`, a konwerter oraz eksport CSV/JSON działają w 100% offline i na GitHub Pages.
+
 ---
 
 ## 5. Checklista Code Review i testowania kluczowych modułów
@@ -267,7 +316,7 @@ Wszystkie endpointy backendu udostępniane są pod prefiksem `/api` w formacie J
 Projekt realizuje standardy świadomego planowania architektury, przeglądu kodu oraz testowania kluczowych modułów:
 
 ### Przegląd kodu i bezpieczeństwa (Code Review Checklist)
-- [ ] **Spójność kontraktu:** Schemat SQL (`database/schema.sql`, `database/migrations/002_projects_and_conditions.sql`), typy backendu (`backend/src/types.ts`), typy frontendu oraz dokumentacja używają identycznych nazw pól i wartości enumów (`sport`/`boulder`/`trad`, `OS`/`Flash`/`RP`/`PP`/`TR`, `LH`/`RH`/`LF`/`RF`/`BODY`, `planned`/`working`/`close`/`sent`, `dry`/`damp`/`wet`/`icy`, `great`/`good`/`poor`, `quiet`/`moderate`/`busy`).
+- [ ] **Spójność kontraktu:** Schemat SQL (`database/schema.sql`, `database/migrations/002_projects_and_conditions.sql`, `database/migrations/003_trips_and_participants.sql`), typy backendu (`backend/src/types.ts`), typy frontendu oraz dokumentacja używają identycznych nazw pól i wartości enumów (`sport`/`boulder`/`trad`, `OS`/`Flash`/`RP`/`PP`/`TR`, `LH`/`RH`/`LF`/`RF`/`BODY`, `planned`/`working`/`close`/`sent`, `dry`/`damp`/`wet`/`icy`, `great`/`good`/`poor`, `quiet`/`moderate`/`busy`, `TripStyle`: `sport`/`boulder`/`trad`/`mixed`, `TripStatus`: `open`/`full`/`completed`/`cancelled`, `TripParticipantRole`: `host`/`climber`).
 - [ ] **Ochrona przed SQL Injection:** Wszystkie zapytania w `pg.repository.ts` są w 100% parametryzowane (`$1`, `$2`, ...).
 - [ ] **Uwierzytelnianie i walidacja:** Hasła hashowane `bcryptjs`, brak zahardkodowanych sekretów produkcyjnych, walidacja `zod` dla wszystkich operacji zapisu (`400`/`401`/`403`/`404`/`409`).
 - [ ] **Ochrona przed XSS:** Brak niebezpiecznego wstrzykiwania surowego HTML (`dangerouslySetInnerHTML`) w komponentach React.
@@ -283,11 +332,13 @@ Projekt realizuje standardy świadomego planowania architektury, przeglądu kodu
   - Wyliczanie piramidy przejść, statystyk stylów i najtrudniejszego przejścia (`/api/stats/user/:userId`).
   - CRUD projektów wspinaczkowych (`/api/projects`), w tym obsługa konfliktu duplikatu (`409`), blokady edycji/usunięcia cudzych projektów (`403`) oraz walidacji Zod (`400`).
   - Raporty warunków w skałach (`/api/conditions`, `/api/crags/:cragId/conditions`), w tym `404` dla nieistniejącego rejonu i walidacja zakresu temperatur (`-30..50`).
+  - Wypady w skały (`/api/trips`, `trips.test.ts`), w tym automatyczne dodanie organizatora, przejścia stanu `open` ↔ `full`, odrzucanie duplikatów/przepełnienia (`409`), blokada opuszczenia przez hosta (`400`), usuwanie wyłącznie przez hosta (`403`) oraz walidacja Zod.
   - Obsługa błędów walidacji Zod (`400`), braku autoryzacji (`401`) i nieistniejących zasobów (`404`).
 - **Frontend (`frontend/src/__tests__/`, Vitest + React Testing Library + jsdom):**
   - Ranking i sortowanie wycen wspinaczkowych (skala Kurtyki) oraz agregacja piramidy przejść (`src/utils/grades.ts`).
-  - Operacje CRUD i persystencja w `DemoStore` (drogi, przejścia, bety, głosowanie, komentarze, projekty wspinaczkowe, raporty warunków w skałach, reset stanu).
+  - Operacje CRUD i persystencja w `DemoStore` (drogi, przejścia, bety, głosowanie, komentarze, projekty wspinaczkowe, raporty warunków w skałach, wypady w skały, reset stanu).
   - Filtrowanie i wyszukiwanie w eksploratorze dróg (*Odkrywaj trasy*).
   - Interakcja ze schematem ściany `TopoWall`, edycja kroków oraz animowane odtwarzanie sekwencji ruchów (`▶ Odtwórz betę` / `⏸ Pauza`, przełączanie kroków).
+  - Widok *Wypady* (`TripsView` — dołączanie z podaniem sprzętu, automatyczne przejście w `Komplet`, wypisywanie się i usuwanie wypadu), dwukierunkowy konwerter wycen (`gradeConverter`) oraz formatowanie/escapowanie eksportu CSV (z UTF-8 BOM) i JSON (`exportLogbook`).
 - **CI/CD (GitHub Actions):**
   - Automatyczny build TypeScript/Vite i uruchomienie pełnych zestawów testów dla `backend/` oraz `frontend/` przy każdym pushu i Pull Requeście do gałęzi `main`.

@@ -20,7 +20,9 @@
 
 ## Najważniejsze funkcje
 
-- **Rejestrowanie przejść i Piramida przejść (*Dziennik przejść*)** — zapisywanie przejść z podaniem stylu (`OS`, `Flash`, `RP`, `PP`, `TR`), liczby prób, daty, subiektywnej wyceny, oceny gwiazdkowej (`1–5`) i notatek. Automatyczna wizualizacja **piramidy przejść**, rozkładu stylów oraz najtrudniejszego zrealizowanego problemu.
+- **Wypady w skały / Szukam Partnera (`#trips`)** — organizowanie wspólnych wyjazdów w polskie skały z miejscem wyjazdu, godziną zbiórki, docelowym zakresem wycen (`V – VI.3`), podziałem sprzętu między uczestników oraz paskiem wolnych miejsc. Jedno kliknięcie **„Dołącz do wypadu”** (z deklaracją zabieranego sprzętu) lub **„Wypisz się”**, automatyczna zmiana statusu `Otwarty` ↔ `Komplet` oraz filtrowanie po rejonie, stylu (`Sport` / `Boulder` / `Trad` / `Mix`) i statusie.
+- **Konwerter Wycen Wspinaczkowych (*Skale*)** — dostępny z górnego paska dwukierunkowy konwerter na żywo pomiędzy skalami **Kurtyki (PL)**, **Francuską (Sport)**, **UIAA**, **YDS (USA)** oraz **Fontainebleau (Boulder)** wraz z przeszukiwalną tabelą porównawczą i opisem poziomu trudności (*Rekreacja*, *Średniozaawansowany*, *Zaawansowany*, *Elita*).
+- **Rejestrowanie przejść, Piramida przejść i Eksport CSV / JSON (*Dziennik przejść*)** — zapisywanie przejść z podaniem stylu (`OS`, `Flash`, `RP`, `PP`, `TR`), liczby prób, daty, subiektywnej wyceny, oceny gwiazdkowej (`1–5`) i notatek. Automatyczna wizualizacja **piramidy przejść**, rozkładu stylów, najtrudniejszego zrealizowanego problemu oraz lokalny eksport dziennika do **CSV** (z UTF-8 BOM dla polskich znaków w Excelu) lub **JSON**.
 - **Moje Projekty / Ticklist (`#projects`)** — śledzenie aktywnych projektów wspinaczkowych ze statusem (*Do spróbowania*, *W trakcie*, *Blisko*, *Zrobione*), priorytetem (*Wysoki* / *Średni* / *Niski*), licznikiem sesji (`+1 sesja`), notatkami z highpointu oraz szybkim przejściem **„Zaloguj przejście”** (automatycznie oznacza projekt jako `sent` i zapisuje przejście w Dzienniku).
 - **Warunki w skałach (`#conditions`)** — aktualne raporty stanu skały (*Sucho*, *Wilgotno*, *Mokro*, *Oblodzone*), tarcia (*Świetne* / *Dobre* / *Słabe*), ruchu w rejonie (*Pusto* / *Umiarkowanie* / *Tłoczno*) i temperatury (`°C`) dla wszystkich 6 polskich rejonów, z formularzem **„Zgłoś warunki”** oraz podglądem ostatnich warunków bezpośrednio w nagłówku szczegółów drogi.
 - **Interaktywna Beta i animowane odtwarzanie sekwencji na schemacie ściany (`TopoWall`)** — wektorowy schemat SVG ze znormalizowanymi współrzędnymi (`0–100`), kolorowaniem ruchów według kończyny (`LH`, `RH`, `LF`, `RF`, `BODY`), typem chwytu (*krawądka*, *oblak*, *dziurka*, *klamka*, *ścisk*, *stopień*), edytorem **„Dodaj swoją betę”** (klikanie bezpośrednio na ścianę) oraz sterowaniem odtwarzaniem sekwencji (`▶ Odtwórz betę` / `⏸ Pauza`, `← Poprzedni`, `Następny →`, `Ruch X / N`).
@@ -29,6 +31,13 @@
 - **Architektura Dual-Mode (Live Demo + PostgreSQL API)** — identyczny frontend działa zarówno jako statyczna aplikacja SPA na GitHub Pages, jak i pełny klient REST API podłączony do Express + PostgreSQL 16 (wystarczy zdefiniować `VITE_API_URL`).
 
 ---
+
+## Co nowego w v1.2
+
+- **Wypady w skały / Szukam Partnera (`#trips`)**: tabele `climbing_trips` i `trip_participants` (migracja `003_trips_and_participants.sql`), transakcyjne REST API (`/api/trips`, `/join`, `/leave`, `DELETE`), seed 4 polskich wypadów w bazie i `DemoStore` oraz interaktywna zakładka *Wypady* z podziałem sprzętu i automatycznym statusem `Otwarty` ↔ `Komplet`.
+- **Konwerter Wycen Wspinaczkowych (*Skale*)**: modal w nagłówku aplikacji z dwukierunkowym przeliczaniem wycen Kurtyki (PL) ↔ Francuska ↔ UIAA ↔ YDS ↔ Fontainebleau i przeszukiwalną tabelą poziomów.
+- **Eksport Dziennika Przejść (CSV / JSON)**: przyciski **„Eksportuj CSV”** (UTF-8 BOM + escapowanie CSV) i **„Eksportuj JSON”** w widoku *Dziennik przejść*, działające w 100% lokalnie w przeglądarce.
+- **Rozszerzone testy**: nowe testy integracyjne backendu (`trips.test.ts` + `pg.repository.test.ts`) oraz testy frontendu dla `TripsView`, `gradeConverter` i `exportLogbook`.
 
 ## Co nowego w v1.1
 
@@ -57,7 +66,7 @@
 cragbeta/
 ├── .github/workflows/       # GitHub Actions: CI (build & testy) oraz deploy na GitHub Pages
 ├── backend/                 # Express + TypeScript REST API, wzorzec repozytorium (PG + In-Memory), testy Vitest/Supertest
-├── database/                # schema.sql, migrations/002_projects_and_conditions.sql oraz seed.sql (polskie rejony)
+├── database/                # schema.sql, migrations/ (002, 003) oraz seed.sql (polskie rejony i wypady)
 ├── docs/                    # Dokumentacja techniczna i architektoniczna (ARCHITECTURE.md)
 ├── frontend/                # Aplikacja React + Vite, interaktywny TopoWall, DemoStore, testy Vitest/RTL
 ├── docker-compose.yml       # Lokalny kontener PostgreSQL 16 bindowany wyłącznie do 127.0.0.1:5432
